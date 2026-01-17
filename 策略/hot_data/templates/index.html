@@ -1,0 +1,720 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>概念板块数据分析系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Microsoft YaHei', Arial, sans-serif;
+            background: linear-gradient(135deg, #0a0e27 0%, #1a1f3a 100%);
+            color: #e0e6ed;
+            min-height: 100vh;
+        }
+
+        .container {
+            max-width: 1600px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        .header {
+            background: linear-gradient(135deg, #1e2749 0%, #2a3558 100%);
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .header h1 {
+            color: #4fc3f7;
+            font-size: 28px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            text-shadow: 0 2px 10px rgba(79, 195, 247, 0.3);
+        }
+
+        .header p {
+            color: #90a4ae;
+            font-size: 14px;
+        }
+
+        .controls {
+            background: #1e2749;
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            display: flex;
+            gap: 15px;
+            flex-wrap: wrap;
+            align-items: center;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .control-group label {
+            color: #b0bec5;
+            font-size: 14px;
+            white-space: nowrap;
+        }
+
+        .control-group input,
+        .control-group select {
+            background: #0f1729;
+            border: 1px solid #2a3f5f;
+            color: #e0e6ed;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.3s;
+        }
+
+        .control-group input:focus,
+        .control-group select:focus {
+            border-color: #4fc3f7;
+            box-shadow: 0 0 0 3px rgba(79, 195, 247, 0.1);
+        }
+
+        .btn {
+            padding: 8px 20px;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #2196f3 0%, #1976d2 100%);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(33, 150, 243, 0.4);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #4caf50 0%, #388e3c 100%);
+            color: white;
+        }
+
+        .btn-success:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(76, 175, 80, 0.4);
+        }
+
+        .tabs {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 20px;
+            border-bottom: 2px solid #2a3558;
+        }
+
+        .tab {
+            padding: 12px 24px;
+            background: #1e2749;
+            border: none;
+            color: #90a4ae;
+            cursor: pointer;
+            border-radius: 8px 8px 0 0;
+            font-size: 14px;
+            font-weight: 500;
+            transition: all 0.3s;
+            border: 1px solid transparent;
+        }
+
+        .tab:hover {
+            color: #4fc3f7;
+            background: #252d4a;
+        }
+
+        .tab.active {
+            background: #2a3558;
+            color: #4fc3f7;
+            border-color: #4fc3f7;
+            border-bottom-color: #2a3558;
+        }
+
+        .tab-content {
+            display: none;
+        }
+
+        .tab-content.active {
+            display: block;
+        }
+
+        .data-table {
+            background: #1e2749;
+            border-radius: 8px;
+            overflow: hidden;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        thead {
+            background: linear-gradient(135deg, #2a3558 0%, #323d5c 100%);
+        }
+
+        th {
+            padding: 15px;
+            text-align: left;
+            color: #4fc3f7;
+            font-weight: 600;
+            font-size: 13px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid #4fc3f7;
+        }
+
+        td {
+            padding: 12px 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 13px;
+        }
+
+        tbody tr {
+            transition: all 0.2s;
+        }
+
+        tbody tr:hover {
+            background: rgba(79, 195, 247, 0.05);
+        }
+
+        .positive {
+            color: #ef5350;
+            font-weight: 600;
+        }
+
+        .negative {
+            color: #66bb6a;
+            font-weight: 600;
+        }
+
+        .neutral {
+            color: #90a4ae;
+        }
+
+        .stock-link {
+            color: #4fc3f7;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+
+        .stock-link:hover {
+            color: #81d4fa;
+            text-decoration: underline;
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: #90a4ae;
+            font-size: 14px;
+        }
+
+        .loading::after {
+            content: '...';
+            animation: dots 1.5s steps(4, end) infinite;
+        }
+
+        @keyframes dots {
+            0%, 20% { content: '.'; }
+            40% { content: '..'; }
+            60%, 100% { content: '...'; }
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .badge-up {
+            background: rgba(239, 83, 80, 0.2);
+            color: #ef5350;
+        }
+
+        .badge-down {
+            background: rgba(102, 187, 106, 0.2);
+            color: #66bb6a;
+        }
+
+        .stat-card {
+            background: #1e2749;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            margin: 5px 0;
+        }
+
+        .stat-label {
+            color: #90a4ae;
+            font-size: 12px;
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal.active {
+            display: flex;
+        }
+
+        .modal-content {
+            background: #1e2749;
+            padding: 30px;
+            border-radius: 12px;
+            max-width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            border: 1px solid rgba(79, 195, 247, 0.3);
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #4fc3f7;
+        }
+
+        .modal-header h2 {
+            color: #4fc3f7;
+            font-size: 20px;
+        }
+
+        .close-btn {
+            background: none;
+            border: none;
+            color: #90a4ae;
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.3s;
+        }
+
+        .close-btn:hover {
+            color: #ef5350;
+            transform: rotate(90deg);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📈 概念板块数据分析系统</h1>
+            <p>实时监控热门概念板块及成分股数据</p>
+        </div>
+
+        <div class="controls">
+            <div class="control-group">
+                <label for="topN">显示数量：</label>
+                <input type="number" id="topN" value="10" min="1" max="50">
+            </div>
+            <button class="btn btn-primary" onclick="loadHotConcepts()">🔥 获取热门概念</button>
+            <button class="btn btn-success" onclick="loadHotConcepts(true)">🔄 强制刷新</button>
+        </div>
+
+        <div class="tabs">
+            <button class="tab active" onclick="switchTab('hot')">🔥 热门概念</button>
+            <button class="tab" onclick="switchTab('all')">📋 所有概念</button>
+            <button class="tab" onclick="switchTab('stats')">📊 板块统计</button>
+        </div>
+
+        <div id="hot-tab" class="tab-content active">
+            <div class="data-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>排名</th>
+                            <th>板块名称</th>
+                            <th>涨跌幅</th>
+                            <th>总市值(亿)</th>
+                            <th>换手率</th>
+                            <th>上涨家数</th>
+                            <th>下跌家数</th>
+                            <th>领涨股票</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="hot-concepts-body">
+                        <tr><td colspan="9" class="loading">加载中</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="all-tab" class="tab-content">
+            <div class="data-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>日期</th>
+                            <th>排名</th>
+                            <th>板块名称</th>
+                            <th>涨跌幅</th>
+                            <th>总市值(亿)</th>
+                            <th>换手率</th>
+                            <th>上涨家数</th>
+                            <th>下跌家数</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody id="all-concepts-body">
+                        <tr><td colspan="9" class="loading">点击"所有概念"标签加载数据</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <div id="stats-tab" class="tab-content">
+            <div class="data-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>板块名称</th>
+                            <th>涨跌幅</th>
+                            <th>总股票数</th>
+                            <th>涨停家数</th>
+                            <th>跌停家数</th>
+                            <th>上涨家数</th>
+                            <th>下跌家数</th>
+                            <th>总市值(亿)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stats-body">
+                        <tr><td colspan="8" class="loading">点击"板块统计"标签加载数据</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 成分股模态框 -->
+    <div id="stock-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modal-title">成分股列表</h2>
+                <button class="close-btn" onclick="closeModal()">&times;</button>
+            </div>
+            <div class="controls" style="margin-bottom: 15px;">
+                <div class="control-group">
+                    <label for="stockTopN">显示数量：</label>
+                    <input type="number" id="stockTopN" value="10" min="1" max="100">
+                </div>
+                <button class="btn btn-primary" onclick="reloadStocks()">刷新</button>
+            </div>
+            <div class="data-table">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>排名</th>
+                            <th>代码</th>
+                            <th>名称</th>
+                            <th>最新价</th>
+                            <th>涨跌幅</th>
+                            <th>成交额(万)</th>
+                            <th>换手率</th>
+                            <th>振幅</th>
+                            <th>总市值(亿)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="stocks-body">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentBoardName = '';
+
+        // 页面加载时自动获取热门概念
+        window.onload = function() {
+            loadHotConcepts();
+        };
+
+        // 切换标签
+        function switchTab(tab) {
+            document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+            
+            if (tab === 'hot') {
+                document.querySelector('.tab:nth-child(1)').classList.add('active');
+                document.getElementById('hot-tab').classList.add('active');
+            } else if (tab === 'all') {
+                document.querySelector('.tab:nth-child(2)').classList.add('active');
+                document.getElementById('all-tab').classList.add('active');
+                loadAllConcepts();
+            } else if (tab === 'stats') {
+                document.querySelector('.tab:nth-child(3)').classList.add('active');
+                document.getElementById('stats-tab').classList.add('active');
+                loadStatistics();
+            }
+        }
+
+        // 加载热门概念
+        function loadHotConcepts(forceRefresh = false) {
+            const topN = document.getElementById('topN').value;
+            const tbody = document.getElementById('hot-concepts-body');
+            tbody.innerHTML = '<tr><td colspan="9" class="loading">加载中</td></tr>';
+
+            fetch(`/api/hot-concepts?top_n=${topN}&force_refresh=${forceRefresh}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.code === 200) {
+                        renderHotConcepts(data.data);
+                    } else {
+                        tbody.innerHTML = `<tr><td colspan="9" style="color: #ef5350; text-align: center;">加载失败: ${data.message}</td></tr>`;
+                    }
+                })
+                .catch(err => {
+                    tbody.innerHTML = `<tr><td colspan="9" style="color: #ef5350; text-align: center;">网络错误: ${err}</td></tr>`;
+                });
+        }
+
+        // 渲染热门概念
+        function renderHotConcepts(data) {
+            const tbody = document.getElementById('hot-concepts-body');
+            if (!data || data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: #90a4ae;">暂无数据</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.map(item => `
+                <tr>
+                    <td><strong>${item.rank}</strong></td>
+                    <td><strong>${item.board_name}</strong></td>
+                    <td class="${item.change_percent >= 0 ? 'positive' : 'negative'}">
+                        ${item.change_percent >= 0 ? '+' : ''}${item.change_percent.toFixed(2)}%
+                    </td>
+                    <td>${(item.total_market_cap / 100000000).toFixed(2)}</td>
+                    <td>${item.turnover_rate.toFixed(2)}%</td>
+                    <td><span class="badge badge-up">${item.rise_count}</span></td>
+                    <td><span class="badge badge-down">${item.fall_count}</span></td>
+                    <td>
+                        ${item.leading_stock} 
+                        <span class="${item.leading_stock_change >= 0 ? 'positive' : 'negative'}">
+                            ${item.leading_stock_change >= 0 ? '+' : ''}${item.leading_stock_change.toFixed(2)}%
+                        </span>
+                    </td>
+                    <td>
+                        <button class="btn btn-primary" style="padding: 4px 12px; font-size: 12px;" 
+                                onclick="showStocks('${item.board_name}')">
+                            查看成分股
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // 加载所有概念
+        function loadAllConcepts() {
+            const tbody = document.getElementById('all-concepts-body');
+            tbody.innerHTML = '<tr><td colspan="9" class="loading">加载中</td></tr>';
+
+            fetch('/api/all-concepts')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.code === 200) {
+                        renderAllConcepts(data.data);
+                    } else {
+                        tbody.innerHTML = `<tr><td colspan="9" style="color: #ef5350; text-align: center;">加载失败: ${data.message}</td></tr>`;
+                    }
+                })
+                .catch(err => {
+                    tbody.innerHTML = `<tr><td colspan="9" style="color: #ef5350; text-align: center;">网络错误: ${err}</td></tr>`;
+                });
+        }
+
+        // 渲染所有概念
+        function renderAllConcepts(data) {
+            const tbody = document.getElementById('all-concepts-body');
+            if (!data || data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: #90a4ae;">暂无数据</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.map(item => `
+                <tr>
+                    <td>${item.date}</td>
+                    <td>${item.rank}</td>
+                    <td><strong>${item.board_name}</strong></td>
+                    <td class="${item.change_percent >= 0 ? 'positive' : 'negative'}">
+                        ${item.change_percent >= 0 ? '+' : ''}${item.change_percent.toFixed(2)}%
+                    </td>
+                    <td>${(item.total_market_cap / 100000000).toFixed(2)}</td>
+                    <td>${item.turnover_rate.toFixed(2)}%</td>
+                    <td><span class="badge badge-up">${item.rise_count}</span></td>
+                    <td><span class="badge badge-down">${item.fall_count}</span></td>
+                    <td>
+                        <button class="btn btn-primary" style="padding: 4px 12px; font-size: 12px;" 
+                                onclick="showStocks('${item.board_name}')">
+                            查看成分股
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // 加载统计数据
+        function loadStatistics() {
+            const tbody = document.getElementById('stats-body');
+            tbody.innerHTML = '<tr><td colspan="8" class="loading">加载中</td></tr>';
+
+            fetch('/api/board-statistics')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.code === 200) {
+                        renderStatistics(data.data);
+                    } else {
+                        tbody.innerHTML = `<tr><td colspan="8" style="color: #ef5350; text-align: center;">加载失败: ${data.message}</td></tr>`;
+                    }
+                })
+                .catch(err => {
+                    tbody.innerHTML = `<tr><td colspan="8" style="color: #ef5350; text-align: center;">网络错误: ${err}</td></tr>`;
+                });
+        }
+
+        // 渲染统计数据
+        function renderStatistics(data) {
+            const tbody = document.getElementById('stats-body');
+            if (!data || data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #90a4ae;">暂无数据</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.map(item => `
+                <tr>
+                    <td><strong>${item.board_name}</strong></td>
+                    <td class="${item.change_percent >= 0 ? 'positive' : 'negative'}">
+                        ${item.change_percent >= 0 ? '+' : ''}${item.change_percent.toFixed(2)}%
+                    </td>
+                    <td>${item.total_stocks}</td>
+                    <td><span class="badge badge-up" style="font-size: 13px;">${item.limit_up_count}</span></td>
+                    <td><span class="badge badge-down" style="font-size: 13px;">${item.limit_down_count}</span></td>
+                    <td><span class="badge badge-up">${item.rise_count}</span></td>
+                    <td><span class="badge badge-down">${item.fall_count}</span></td>
+                    <td>${(item.total_market_cap / 100000000).toFixed(2)}</td>
+                </tr>
+            `).join('');
+        }
+
+        // 显示成分股
+        function showStocks(boardName) {
+            currentBoardName = boardName;
+            document.getElementById('modal-title').textContent = `【${boardName}】成分股列表`;
+            document.getElementById('stock-modal').classList.add('active');
+            loadStocks(boardName);
+        }
+
+        // 加载成分股
+        function loadStocks(boardName, forceRefresh = false) {
+            const topN = document.getElementById('stockTopN').value;
+            const tbody = document.getElementById('stocks-body');
+            tbody.innerHTML = '<tr><td colspan="9" class="loading">加载中</td></tr>';
+
+            fetch(`/api/concept-stocks?board_name=${encodeURIComponent(boardName)}&top_n=${topN}&force_refresh=${forceRefresh}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.code === 200) {
+                        renderStocks(data.data);
+                    } else {
+                        tbody.innerHTML = `<tr><td colspan="9" style="color: #ef5350; text-align: center;">加载失败: ${data.message}</td></tr>`;
+                    }
+                })
+                .catch(err => {
+                    tbody.innerHTML = `<tr><td colspan="9" style="color: #ef5350; text-align: center;">网络错误: ${err}</td></tr>`;
+                });
+        }
+
+        // 渲染成分股
+        function renderStocks(data) {
+            const tbody = document.getElementById('stocks-body');
+            if (!data || data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: #90a4ae;">暂无数据</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.map(item => `
+                <tr>
+                    <td><strong>${item.rank}</strong></td>
+                    <td>${item.stock_code}</td>
+                    <td><strong>${item.stock_name}</strong></td>
+                    <td>${item.latest_price.toFixed(2)}</td>
+                    <td class="${item.change_percent >= 0 ? 'positive' : 'negative'}">
+                        ${item.change_percent >= 0 ? '+' : ''}${item.change_percent.toFixed(2)}%
+                    </td>
+                    <td>${(item.turnover / 10000).toFixed(2)}</td>
+                    <td>${item.turnover_rate.toFixed(2)}%</td>
+                    <td>${item.amplitude.toFixed(2)}%</td>
+                    <td>${(item.total_market_cap / 100000000).toFixed(2)}</td>
+                </tr>
+            `).join('');
+        }
+
+        // 重新加载成分股
+        function reloadStocks() {
+            loadStocks(currentBoardName, true);
+        }
+
+        // 关闭模态框
+        function closeModal() {
+            document.getElementById('stock-modal').classList.remove('active');
+        }
+
+        // 点击模态框外部关闭
+        document.getElementById('stock-modal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeModal();
+            }
+        });
+    </script>
+</body>
+</html>
+

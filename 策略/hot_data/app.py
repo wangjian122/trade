@@ -1,0 +1,117 @@
+"""
+Flask Web应用 - 主程序
+"""
+from flask import Flask, render_template, request, jsonify
+from flask_cors import CORS
+from data_service import DataService
+from database import init_db
+
+app = Flask(__name__)
+CORS(app)
+
+# 初始化数据库
+init_db()
+
+# 首页
+@app.route('/')
+def index():
+    return render_template('index.html')
+
+
+# API: 获取热门概念板块
+@app.route('/api/hot-concepts', methods=['GET'])
+def get_hot_concepts():
+    try:
+        top_n = request.args.get('top_n', 10, type=int)
+        force_refresh = request.args.get('force_refresh', 'false').lower() == 'true'
+        
+        data = DataService.get_hot_concepts(top_n=top_n, force_refresh=force_refresh)
+        
+        return jsonify({
+            'code': 200,
+            'message': 'success',
+            'data': data
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': str(e),
+            'data': None
+        }), 500
+
+
+# API: 获取所有概念板块
+@app.route('/api/all-concepts', methods=['GET'])
+def get_all_concepts():
+    try:
+        data = DataService.get_all_concepts()
+        
+        return jsonify({
+            'code': 200,
+            'message': 'success',
+            'data': data
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': str(e),
+            'data': None
+        }), 500
+
+
+# API: 获取概念板块成分股
+@app.route('/api/concept-stocks', methods=['GET'])
+def get_concept_stocks():
+    try:
+        board_name = request.args.get('board_name')
+        if not board_name:
+            return jsonify({
+                'code': 400,
+                'message': '缺少参数: board_name',
+                'data': None
+            }), 400
+        
+        top_n = request.args.get('top_n', 10, type=int)
+        force_refresh = request.args.get('force_refresh', 'false').lower() == 'true'
+        
+        data = DataService.get_concept_stocks(
+            board_name=board_name,
+            top_n=top_n,
+            force_refresh=force_refresh
+        )
+        
+        return jsonify({
+            'code': 200,
+            'message': 'success',
+            'data': data
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': str(e),
+            'data': None
+        }), 500
+
+
+# API: 获取板块统计数据
+@app.route('/api/board-statistics', methods=['GET'])
+def get_board_statistics():
+    try:
+        data = DataService.get_board_statistics()
+        
+        return jsonify({
+            'code': 200,
+            'message': 'success',
+            'data': data
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': str(e),
+            'data': None
+        }), 500
+
+
+if __name__ == '__main__':
+    app.run(host='0.0.0.0', port=5000, debug=True)
+
