@@ -1,9 +1,9 @@
 """
 数据库配置和模型定义
 """
-from sqlalchemy import create_engine, Column, Integer, String, Float, DateTime, Boolean, Text, JSON
+from sqlalchemy import create_engine, Column, Integer, String, Float, DateTime, Boolean, Text, JSON, ForeignKey
 from sqlalchemy.ext.declarative import declarative_base
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy.orm import sessionmaker, relationship
 from datetime import datetime
 
 # 数据库配置
@@ -214,6 +214,103 @@ class StockAnalysisResult(Base):
             'summary': self.summary,
             'advice': self.advice,
             'detail_data': self.detail_data,
+            'created_at': self.created_at.strftime('%Y-%m-%d %H:%M:%S') if self.created_at else None,
+            'updated_at': self.updated_at.strftime('%Y-%m-%d %H:%M:%S') if self.updated_at else None
+        }
+
+
+# 营业部信息表
+class TradingDepartment(Base):
+    __tablename__ = "trading_departments"
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    dept_code = Column(String(50), nullable=False, unique=True, index=True, comment="营业部代码")
+    dept_name = Column(String(200), nullable=False, comment="营业部名称")
+    created_at = Column(DateTime, default=datetime.now, comment="创建时间")
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now, comment="修改时间")
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'dept_code': self.dept_code,
+            'dept_name': self.dept_name,
+            'created_at': self.created_at.strftime('%Y-%m-%d %H:%M:%S') if self.created_at else None,
+            'updated_at': self.updated_at.strftime('%Y-%m-%d %H:%M:%S') if self.updated_at else None
+        }
+
+
+# 营业部别名表 (通过dept_code关联，更稳定)
+class DepartmentAlias(Base):
+    __tablename__ = "department_aliases"
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    dept_code = Column(String(50), nullable=False, index=True, comment="营业部代码")
+    alias = Column(String(100), nullable=False, index=True, comment="别名")
+    created_at = Column(DateTime, default=datetime.now, comment="创建时间")
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'dept_code': self.dept_code,
+            'alias': self.alias,
+            'created_at': self.created_at.strftime('%Y-%m-%d %H:%M:%S') if self.created_at else None
+        }
+
+
+# 营业部龙虎榜交易记录表
+class DepartmentTradingRecord(Base):
+    __tablename__ = "dept_trading_records"
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    dept_code = Column(String(50), nullable=False, index=True, comment="营业部代码")
+    dept_name = Column(String(200), comment="营业部名称")
+    stock_code = Column(String(20), nullable=False, index=True, comment="股票代码")
+    stock_name = Column(String(100), nullable=False, comment="股票名称")
+    trade_date = Column(String(20), nullable=False, index=True, comment="交易日期")
+    direction = Column(String(20), comment="买卖方向")
+    rank = Column(Integer, comment="排名")
+    buy_amount = Column(Float, comment="买入金额(万)")
+    sell_amount = Column(Float, comment="卖出金额(万)")
+    net_amount = Column(Float, comment="净额(万)")
+    reason = Column(String(200), comment="上榜原因")
+    change_percent = Column(Float, comment="当日涨跌幅")
+    close_price = Column(Float, comment="收盘价")
+    
+    # 后续涨跌幅字段
+    change_1d = Column(Float, comment="1日后涨跌幅")
+    change_2d = Column(Float, comment="2日后涨跌幅")
+    change_3d = Column(Float, comment="3日后涨跌幅")
+    change_5d = Column(Float, comment="5日后涨跌幅")
+    change_10d = Column(Float, comment="10日后涨跌幅")
+    change_20d = Column(Float, comment="20日后涨跌幅")
+    change_30d = Column(Float, comment="30日后涨跌幅")
+    
+    created_at = Column(DateTime, default=datetime.now, comment="创建时间")
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now, comment="修改时间")
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'dept_code': self.dept_code,
+            'dept_name': self.dept_name,
+            'stock_code': self.stock_code,
+            'stock_name': self.stock_name,
+            'trade_date': self.trade_date,
+            'direction': self.direction,
+            'rank': self.rank,
+            'buy_amount': self.buy_amount,
+            'sell_amount': self.sell_amount,
+            'net_amount': self.net_amount,
+            'reason': self.reason,
+            'change_percent': self.change_percent,
+            'close_price': self.close_price,
+            'change_1d': self.change_1d,
+            'change_2d': self.change_2d,
+            'change_3d': self.change_3d,
+            'change_5d': self.change_5d,
+            'change_10d': self.change_10d,
+            'change_20d': self.change_20d,
+            'change_30d': self.change_30d,
             'created_at': self.created_at.strftime('%Y-%m-%d %H:%M:%S') if self.created_at else None,
             'updated_at': self.updated_at.strftime('%Y-%m-%d %H:%M:%S') if self.updated_at else None
         }

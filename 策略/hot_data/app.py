@@ -5,6 +5,7 @@ from flask import Flask, render_template, request, jsonify
 from flask_cors import CORS
 from data_service import DataService
 from analysis_service import WyckoffAnalysisService
+from department_service import DepartmentService
 from database import init_db, get_db, StockAnalysisResult
 from sqlalchemy import and_
 
@@ -295,6 +296,154 @@ def get_analysis_results():
         data = [result.to_dict() for result in results]
         
         db.close()
+        
+        return jsonify({
+            'code': 200,
+            'message': 'success',
+            'data': data
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': str(e),
+            'data': None
+        }), 500
+
+
+# ==================== 营业部龙虎榜功能 ====================
+
+# API: 同步营业部列表
+@app.route('/api/sync-departments', methods=['POST'])
+def sync_departments():
+    try:
+        result = DepartmentService.sync_departments()
+        
+        return jsonify({
+            'code': 200 if result['success'] else 500,
+            'message': result['message'],
+            'data': result
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': str(e),
+            'data': None
+        }), 500
+
+
+# API: 获取营业部列表
+@app.route('/api/departments', methods=['GET'])
+def get_departments():
+    try:
+        keyword = request.args.get('keyword', None)
+        data = DepartmentService.get_all_departments(keyword=keyword)
+        
+        return jsonify({
+            'code': 200,
+            'message': 'success',
+            'data': data
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': str(e),
+            'data': None
+        }), 500
+
+
+# API: 添加别名
+@app.route('/api/department-alias', methods=['POST'])
+def add_department_alias():
+    try:
+        data = request.json
+        dept_code = data.get('dept_code')
+        alias = data.get('alias')
+        
+        if not dept_code or not alias:
+            return jsonify({
+                'code': 400,
+                'message': '营业部代码和别名不能为空',
+                'data': None
+            }), 400
+        
+        result = DepartmentService.add_alias(dept_code, alias)
+        
+        return jsonify({
+            'code': 200 if result['success'] else 500,
+            'message': result['message'],
+            'data': None
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': str(e),
+            'data': None
+        }), 500
+
+
+# API: 删除别名
+@app.route('/api/department-alias/<int:alias_id>', methods=['DELETE'])
+def delete_department_alias(alias_id):
+    try:
+        result = DepartmentService.delete_alias(alias_id)
+        
+        return jsonify({
+            'code': 200 if result['success'] else 500,
+            'message': result['message'],
+            'data': None
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': str(e),
+            'data': None
+        }), 500
+
+
+# API: 获取营业部交易记录
+@app.route('/api/department-records', methods=['GET'])
+def get_department_records():
+    try:
+        dept_code = request.args.get('dept_code')
+        force_refresh = request.args.get('force_refresh', 'false').lower() == 'true'
+        
+        if not dept_code:
+            return jsonify({
+                'code': 400,
+                'message': '营业部代码不能为空',
+                'data': None
+            }), 400
+        
+        result = DepartmentService.get_department_trading_records(dept_code, force_refresh)
+        
+        return jsonify({
+            'code': 200 if result['success'] else 500,
+            'message': result['message'],
+            'data': result.get('data', [])
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': str(e),
+            'data': None
+        }), 500
+
+
+# API: 获取股票交易历史
+@app.route('/api/stock-trading-history', methods=['GET'])
+def get_stock_trading_history():
+    try:
+        dept_code = request.args.get('dept_code')
+        stock_code = request.args.get('stock_code')
+        
+        if not dept_code or not stock_code:
+            return jsonify({
+                'code': 400,
+                'message': '营业部代码和股票代码不能为空',
+                'data': None
+            }), 400
+        
+        data = DepartmentService.get_stock_trading_history(dept_code, stock_code)
         
         return jsonify({
             'code': 200,

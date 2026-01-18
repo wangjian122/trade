@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>概念板块数据分析系统</title>
+    <!-- Select2 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
     <style>
         * {
             margin: 0;
@@ -379,9 +381,81 @@
             color: #ef5350;
             transform: rotate(90deg);
         }
+
+        /* Select2 自定义样式 - 适配深色主题 */
+        .select2-container--default .select2-selection--single {
+            background-color: #0f1729 !important;
+            border: 1px solid #2a3f5f !important;
+            border-radius: 6px !important;
+            height: 38px !important;
+            padding: 4px 0 !important;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__rendered {
+            color: #e0e6ed !important;
+            line-height: 30px !important;
+            padding-left: 12px !important;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__arrow {
+            height: 36px !important;
+        }
+
+        .select2-container--default.select2-container--open .select2-selection--single {
+            border-color: #4fc3f7 !important;
+            box-shadow: 0 0 0 3px rgba(79, 195, 247, 0.1) !important;
+        }
+
+        .select2-dropdown {
+            background-color: #1e2749 !important;
+            border: 1px solid #2a3f5f !important;
+            border-radius: 6px !important;
+        }
+
+        .select2-search--dropdown .select2-search__field {
+            background-color: #0f1729 !important;
+            border: 1px solid #2a3f5f !important;
+            color: #e0e6ed !important;
+            border-radius: 4px !important;
+            padding: 8px !important;
+        }
+
+        .select2-search--dropdown .select2-search__field:focus {
+            border-color: #4fc3f7 !important;
+            outline: none !important;
+        }
+
+        .select2-results__option {
+            color: #e0e6ed !important;
+            background-color: #1e2749 !important;
+            padding: 8px 12px !important;
+        }
+
+        .select2-results__option--highlighted {
+            background-color: #2a3558 !important;
+            color: #4fc3f7 !important;
+        }
+
+        .select2-results__option--selected {
+            background-color: #0f1729 !important;
+        }
+
+        .select2-container--default .select2-selection--single .select2-selection__placeholder {
+            color: #90a4ae !important;
+        }
+
+        /* 让Select2下拉框宽度自适应 */
+        .select2-container {
+            min-width: 300px !important;
+        }
     </style>
 </head>
 <body>
+    <!-- jQuery (Select2依赖) -->
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+    <!-- Select2 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    
     <div class="container">
         <div class="header">
             <h1>📈 概念板块数据分析系统</h1>
@@ -404,7 +478,8 @@
             <button class="tab active" onclick="switchTab('hot')">🔥 热门概念</button>
             <button class="tab" onclick="switchTab('all')">📋 所有概念</button>
             <button class="tab" onclick="switchTab('stats')">📊 板块统计</button>
-            <button class="tab" onclick="switchTab('analysis')">🔍 威科夫分析</button>
+            <button class="tab" onclick="switchTab('analysis')">🔍 回测分析</button>
+            <button class="tab" onclick="switchTab('department')">🎯 股海迷踪</button>
         </div>
 
         <div id="hot-tab" class="tab-content active">
@@ -503,7 +578,7 @@
 
         <div id="analysis-tab" class="tab-content">
             <div class="controls" style="margin-bottom: 20px;">
-                <h3 style="color: #4fc3f7; margin-bottom: 15px;">🔍 威科夫技术分析</h3>
+                <h3 style="color: #4fc3f7; margin-bottom: 15px;">🔍 回测分析</h3>
                 <div class="control-group">
                     <label for="analysisStockCode">股票代码：</label>
                     <input type="text" id="analysisStockCode" placeholder="输入股票代码(如: 000001)" style="width: 200px;">
@@ -539,6 +614,68 @@
                 <div style="font-size: 32px; margin-bottom: 15px;">⏳</div>
                 <div style="font-size: 16px;">正在分析中,请稍候...</div>
                 <div id="analysis-progress" style="margin-top: 10px; font-size: 14px;"></div>
+            </div>
+        </div>
+
+        <div id="department-tab" class="tab-content">
+            <div class="controls" style="margin-bottom: 20px;">
+                <h3 style="color: #4fc3f7; margin-bottom: 15px;">🎯 股海迷踪 - 营业部龙虎榜追踪</h3>
+                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
+                    <div class="control-group">
+                        <label for="deptSelect">选择营业部：</label>
+                        <select id="deptSelect" style="width: 400px;">
+                            <option value="">-- 请选择营业部 --</option>
+                        </select>
+                    </div>
+                    <button class="btn btn-success" onclick="syncDepartments()">🔄 同步营业部</button>
+                    <button class="btn btn-info" onclick="showAliasManagement()">⚙️ 管理别名</button>
+                    <button class="btn btn-warning" onclick="refreshDepartmentRecords()">↻ 刷新数据</button>
+                </div>
+                <div style="margin-top: 10px; color: #b0bec5; font-size: 13px;">
+                    💡 提示: 可以直接输入营业部名称或别名(如"陈小群")进行搜索,点击"管理别名"为营业部添加常用别名
+                </div>
+            </div>
+
+            <div id="department-records-container" style="display: none;">
+                <div style="margin-bottom: 15px; padding: 15px; background: #1a2332; border-radius: 8px;">
+                    <div style="display: flex; justify-content: space-between; align-items: center;">
+                        <div>
+                            <h4 style="color: #4fc3f7; margin: 0;">
+                                <span id="current-dept-name">--</span>
+                            </h4>
+                            <div style="color: #90a4ae; font-size: 13px; margin-top: 5px;">
+                                代码: <span id="current-dept-code">--</span>
+                            </div>
+                        </div>
+                        <div style="text-align: right;">
+                            <div style="font-size: 24px; font-weight: bold; color: #4fc3f7;">
+                                <span id="total-stocks-count">0</span>
+                            </div>
+                            <div style="color: #90a4ae; font-size: 13px;">交易股票数</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="data-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>股票代码</th>
+                                <th>股票名称</th>
+                                <th>最新交易日</th>
+                                <th>买入(万)</th>
+                                <th>卖出(万)</th>
+                                <th>净额(万)</th>
+                                <th>涨跌幅</th>
+                                <th>上榜原因</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="department-records-body">
+                            <tr><td colspan="9" class="loading">请选择营业部</td></tr>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>
@@ -599,12 +736,74 @@
         </div>
     </div>
 
+    <!-- 交易历史模态框 -->
+    <div id="trading-history-modal" class="modal">
+        <div class="modal-content" style="max-width: 1000px;">
+            <div class="modal-header">
+                <h2 id="trading-history-title">交易历史</h2>
+                <button class="close-btn" onclick="closeTradingHistoryModal()">&times;</button>
+            </div>
+            <div style="padding: 20px;">
+                <div class="data-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>交易日期</th>
+                                <th>股票名称</th>
+                                <th>买卖方向</th>
+                                <th>买入(万)</th>
+                                <th>卖出(万)</th>
+                                <th>净额(万)</th>
+                                <th>涨跌幅</th>
+                                <th>收盘价</th>
+                                <th>上榜原因</th>
+                                <th>排名</th>
+                            </tr>
+                        </thead>
+                        <tbody id="trading-history-body">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 别名管理模态框 -->
+    <div id="alias-management-modal" class="modal">
+        <div class="modal-content" style="max-width: 600px;">
+            <div class="modal-header">
+                <h2>⚙️ 别名管理</h2>
+                <button class="close-btn" onclick="closeAliasManagementModal()">&times;</button>
+            </div>
+            <div style="padding: 20px;">
+                <div style="margin-bottom: 20px;">
+                    <h3 style="color: #4fc3f7; margin-bottom: 15px;">添加别名</h3>
+                    <div style="display: flex; gap: 10px; align-items: center;">
+                        <select id="alias-dept-select" style="flex: 1; background: #0f1729; border: 1px solid #2a3f5f; color: #e0e6ed; padding: 8px 12px; border-radius: 6px;">
+                            <option value="">-- 选择营业部 --</option>
+                        </select>
+                        <input type="text" id="alias-input" placeholder="输入别名(如: 陈小群)" style="flex: 1; background: #0f1729; border: 1px solid #2a3f5f; color: #e0e6ed; padding: 8px 12px; border-radius: 6px;">
+                        <button class="btn btn-success" onclick="addAlias()">➕ 添加</button>
+                    </div>
+                </div>
+                
+                <div>
+                    <h3 style="color: #4fc3f7; margin-bottom: 15px;">已有别名</h3>
+                    <div id="alias-list" style="max-height: 400px; overflow-y: auto;">
+                        <div style="text-align: center; padding: 40px; color: #90a4ae;">暂无别名</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <script>
         let currentBoardName = '';
         let currentQueryDate = null; // 保存当前查询的日期
         let latestTradeDate = null; // 保存最新交易日（从API获取）
         let autoRefreshInterval = null; // 自动刷新定时器
         let autoRefreshEnabled = false; // 是否启用自动刷新
+        let currentDeptCode = ''; // 当前选中的营业部代码
 
         // 页面加载时获取最新交易日
         window.onload = function() {
@@ -723,6 +922,10 @@
             } else if (tab === 'analysis') {
                 document.querySelector('.tab:nth-child(4)').classList.add('active');
                 document.getElementById('analysis-tab').classList.add('active');
+            } else if (tab === 'department') {
+                document.querySelector('.tab:nth-child(5)').classList.add('active');
+                document.getElementById('department-tab').classList.add('active');
+                loadDepartmentsList();
             }
         }
 
@@ -1382,6 +1585,367 @@
                 closeAnalysisDetailModal();
             }
         };
+
+        // ==================== 股海迷踪功能 ====================
+        
+        // 加载营业部列表
+        function loadDepartmentsList(keyword = '') {
+            fetch(`/api/departments?keyword=${encodeURIComponent(keyword)}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.code === 200) {
+                        const select = document.getElementById('deptSelect');
+                        select.innerHTML = '<option value="">-- 请选择营业部 --</option>';
+                        
+                        data.data.forEach(dept => {
+                            const option = document.createElement('option');
+                            option.value = dept.dept_code;
+                            option.textContent = `${dept.dept_name}`;
+                            if (dept.aliases && dept.aliases.length > 0) {
+                                option.textContent += ` (${dept.aliases.join(', ')})`;
+                            }
+                            select.appendChild(option);
+                        });
+                        
+                        // 初始化Select2搜索下拉框
+                        $('#deptSelect').select2({
+                            placeholder: '请输入营业部名称或别名搜索...',
+                            allowClear: true,
+                            language: {
+                                noResults: function() {
+                                    return '未找到匹配的营业部';
+                                },
+                                searching: function() {
+                                    return '搜索中...';
+                                }
+                            },
+                            width: '400px'
+                        });
+                        
+                        // 绑定change事件
+                        $('#deptSelect').off('change').on('change', function() {
+                            loadDepartmentRecords();
+                        });
+                        
+                        // 如果没有数据,提示同步
+                        if (data.data.length === 0) {
+                            alert('暂无营业部数据,请点击"同步营业部"按钮获取数据');
+                        }
+                    }
+                })
+                .catch(err => {
+                    console.error('加载营业部列表失败:', err);
+                });
+        }
+
+        // 同步营业部
+        function syncDepartments() {
+            if (!confirm('确定要同步营业部列表吗?\n这可能需要几分钟时间...')) {
+                return;
+            }
+
+            const btn = event.target;
+            const originalText = btn.textContent;
+            btn.disabled = true;
+            btn.textContent = '⏳ 同步中...';
+
+            fetch('/api/sync-departments', {
+                method: 'POST'
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.code === 200) {
+                    alert(`同步成功!\n总计: ${data.data.total}\n新增: ${data.data.added}\n更新: ${data.data.updated}`);
+                    loadDepartmentsList();
+                } else {
+                    alert('同步失败: ' + data.message);
+                }
+            })
+            .catch(err => {
+                alert('网络错误: ' + err);
+            })
+            .finally(() => {
+                btn.disabled = false;
+                btn.textContent = originalText;
+            });
+        }
+
+        // 加载营业部交易记录
+        function loadDepartmentRecords(forceRefresh = false) {
+            // 兼容Select2的值获取方式
+            const deptCode = $('#deptSelect').val();
+            
+            if (!deptCode) {
+                document.getElementById('department-records-container').style.display = 'none';
+                return;
+            }
+
+            currentDeptCode = deptCode;
+            
+            const tbody = document.getElementById('department-records-body');
+            tbody.innerHTML = '<tr><td colspan="9" class="loading">加载中...</td></tr>';
+            document.getElementById('department-records-container').style.display = 'block';
+
+            fetch(`/api/department-records?dept_code=${deptCode}&force_refresh=${forceRefresh}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.code === 200 && data.data) {
+                        renderDepartmentRecords(data.data);
+                    } else {
+                        tbody.innerHTML = `<tr><td colspan="9" style="color: #ef5350; text-align: center;">加载失败: ${data.message}</td></tr>`;
+                    }
+                })
+                .catch(err => {
+                    tbody.innerHTML = `<tr><td colspan="9" style="color: #ef5350; text-align: center;">网络错误: ${err}</td></tr>`;
+                });
+        }
+
+        // 刷新营业部数据
+        function refreshDepartmentRecords() {
+            if (!currentDeptCode) {
+                alert('请先选择营业部!');
+                return;
+            }
+            
+            if (confirm('确定要刷新数据吗?\n将从接口重新获取该营业部的交易记录...')) {
+                loadDepartmentRecords(true);
+            }
+        }
+
+        // 渲染营业部交易记录
+        function renderDepartmentRecords(records) {
+            const tbody = document.getElementById('department-records-body');
+            
+            if (!records || records.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: #90a4ae;">暂无交易记录</td></tr>';
+                document.getElementById('total-stocks-count').textContent = '0';
+                return;
+            }
+
+            // 更新营业部信息
+            document.getElementById('current-dept-name').textContent = records[0].dept_name || '--';
+            document.getElementById('current-dept-code').textContent = records[0].dept_code || '--';
+            document.getElementById('total-stocks-count').textContent = records.length;
+
+            tbody.innerHTML = records.map(record => {
+                const netColor = (record.net_amount || 0) >= 0 ? '#4caf50' : '#ef5350';
+                const changeColor = (record.change_percent || 0) >= 0 ? '#ef5350' : '#4caf50';
+                
+                return `
+                    <tr>
+                        <td><span style="font-family: monospace;">${record.stock_code || '--'}</span></td>
+                        <td><strong>${record.stock_name || '--'}</strong></td>
+                        <td>${record.trade_date || '--'}</td>
+                        <td style="text-align: right;">${(record.buy_amount || 0).toFixed(2)}</td>
+                        <td style="text-align: right;">${(record.sell_amount || 0).toFixed(2)}</td>
+                        <td style="text-align: right; color: ${netColor}; font-weight: bold;">${(record.net_amount || 0).toFixed(2)}</td>
+                        <td style="color: ${changeColor}; font-weight: bold;">${(record.change_percent || 0).toFixed(2)}%</td>
+                        <td style="font-size: 12px;">${record.reason || '--'}</td>
+                        <td>
+                            <button class="btn btn-info btn-sm" onclick="showTradingHistory('${record.stock_code}', '${record.stock_name}')" 
+                                    style="padding: 4px 10px; font-size: 12px;">📊 详情</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // 显示交易历史
+        function showTradingHistory(stockCode, stockName) {
+            if (!currentDeptCode) {
+                alert('请先选择营业部!');
+                return;
+            }
+
+            const modal = document.getElementById('trading-history-modal');
+            const title = document.getElementById('trading-history-title');
+            const tbody = document.getElementById('trading-history-body');
+
+            title.textContent = `${stockName}(${stockCode}) - 交易历史`;
+            tbody.innerHTML = '<tr><td colspan="10" class="loading">加载中...</td></tr>';
+            modal.style.display = 'block';
+
+            fetch(`/api/stock-trading-history?dept_code=${currentDeptCode}&stock_code=${stockCode}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data.code === 200 && data.data) {
+                        renderTradingHistory(data.data);
+                    } else {
+                        tbody.innerHTML = `<tr><td colspan="10" style="color: #ef5350; text-align: center;">加载失败: ${data.message}</td></tr>`;
+                    }
+                })
+                .catch(err => {
+                    tbody.innerHTML = `<tr><td colspan="10" style="color: #ef5350; text-align: center;">网络错误: ${err}</td></tr>`;
+                });
+        }
+
+        // 渲染交易历史
+        function renderTradingHistory(records) {
+            const tbody = document.getElementById('trading-history-body');
+            
+            if (!records || records.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: #90a4ae;">暂无历史记录</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = records.map(record => {
+                const netColor = (record.net_amount || 0) >= 0 ? '#4caf50' : '#ef5350';
+                const changeColor = (record.change_percent || 0) >= 0 ? '#ef5350' : '#4caf50';
+                
+                return `
+                    <tr>
+                        <td>${record.trade_date || '--'}</td>
+                        <td><strong>${record.stock_name || '--'}</strong></td>
+                        <td>${record.direction || '--'}</td>
+                        <td style="text-align: right;">${(record.buy_amount || 0).toFixed(2)}</td>
+                        <td style="text-align: right;">${(record.sell_amount || 0).toFixed(2)}</td>
+                        <td style="text-align: right; color: ${netColor}; font-weight: bold;">${(record.net_amount || 0).toFixed(2)}</td>
+                        <td style="color: ${changeColor}; font-weight: bold;">${(record.change_percent || 0).toFixed(2)}%</td>
+                        <td style="text-align: right;">${(record.close_price || 0).toFixed(2)}</td>
+                        <td style="font-size: 12px;">${record.reason || '--'}</td>
+                        <td style="text-align: center;">${record.rank || '--'}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // 关闭交易历史模态框
+        function closeTradingHistoryModal() {
+            document.getElementById('trading-history-modal').style.display = 'none';
+        }
+
+        // 显示别名管理
+        function showAliasManagement() {
+            const modal = document.getElementById('alias-management-modal');
+            modal.style.display = 'block';
+            
+            // 加载营业部列表到下拉框
+            loadDepartmentsForAlias();
+            // 加载别名列表
+            loadAliasList();
+        }
+
+        // 加载营业部到别名管理下拉框
+        function loadDepartmentsForAlias() {
+            fetch('/api/departments')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.code === 200) {
+                        const select = document.getElementById('alias-dept-select');
+                        select.innerHTML = '<option value="">-- 选择营业部 --</option>';
+                        
+                        data.data.forEach(dept => {
+                            const option = document.createElement('option');
+                            option.value = dept.dept_code;
+                            option.textContent = dept.dept_name;
+                            select.appendChild(option);
+                        });
+                        
+                        // 销毁旧的Select2实例（如果存在）
+                        if ($('#alias-dept-select').hasClass('select2-hidden-accessible')) {
+                            $('#alias-dept-select').select2('destroy');
+                        }
+                        
+                        // 初始化Select2搜索下拉框
+                        $('#alias-dept-select').select2({
+                            placeholder: '请输入营业部名称搜索...',
+                            allowClear: true,
+                            dropdownParent: $('#alias-management-modal'),  // 重要：指定父容器
+                            language: {
+                                noResults: function() {
+                                    return '未找到匹配的营业部';
+                                },
+                                searching: function() {
+                                    return '搜索中...';
+                                }
+                            },
+                            width: '100%'
+                        });
+                    }
+                });
+        }
+
+        // 加载别名列表
+        function loadAliasList() {
+            fetch('/api/departments')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.code === 200) {
+                        const container = document.getElementById('alias-list');
+                        const depts = data.data.filter(d => d.aliases && d.aliases.length > 0);
+                        
+                        if (depts.length === 0) {
+                            container.innerHTML = '<div style="text-align: center; padding: 40px; color: #90a4ae;">暂无别名</div>';
+                            return;
+                        }
+
+                        container.innerHTML = depts.map(dept => `
+                            <div style="background: #1a2332; padding: 15px; border-radius: 8px; margin-bottom: 10px;">
+                                <div style="color: #4fc3f7; font-weight: bold; margin-bottom: 10px;">${dept.dept_name}</div>
+                                <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                                    ${dept.aliases.map((alias, idx) => `
+                                        <span style="background: #0f1729; padding: 5px 10px; border-radius: 4px; font-size: 13px; display: flex; align-items: center; gap: 5px;">
+                                            ${alias}
+                                            <button onclick="deleteAlias('${dept.dept_code}', '${alias}')" 
+                                                    style="background: none; border: none; color: #ef5350; cursor: pointer; padding: 0 5px;">×</button>
+                                        </span>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        `).join('');
+                    }
+                });
+        }
+
+        // 添加别名
+        function addAlias() {
+            // 使用Select2的值获取方式
+            const deptCode = $('#alias-dept-select').val();
+            const alias = document.getElementById('alias-input').value.trim();
+
+            if (!deptCode || !alias) {
+                alert('请选择营业部并输入别名!');
+                return;
+            }
+
+            fetch('/api/department-alias', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({dept_code: deptCode, alias: alias})
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.code === 200) {
+                    alert('别名添加成功!');
+                    document.getElementById('alias-input').value = '';
+                    // 清空Select2选择
+                    $('#alias-dept-select').val(null).trigger('change');
+                    loadAliasList();
+                    loadDepartmentsList(); // 刷新主列表
+                } else {
+                    alert('添加失败: ' + data.message);
+                }
+            })
+            .catch(err => {
+                alert('网络错误: ' + err);
+            });
+        }
+
+        // 删除别名(这里需要修改API,暂时用dept_code+alias组合删除)
+        function deleteAlias(deptCode, alias) {
+            if (!confirm(`确定要删除别名"${alias}"吗?`)) {
+                return;
+            }
+
+            // 注意: 实际实现中需要根据alias_id删除,这里简化处理
+            alert('删除功能待完善,需要通过alias_id删除');
+            // TODO: 实现通过alias查询id,然后调用DELETE接口
+        }
+
+        // 关闭别名管理模态框
+        function closeAliasManagementModal() {
+            document.getElementById('alias-management-modal').style.display = 'none';
+        }
     </script>
 </body>
 </html>
