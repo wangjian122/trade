@@ -118,6 +118,22 @@
             box-shadow: 0 4px 20px rgba(76, 175, 80, 0.4);
         }
 
+        .btn-warning {
+            background: linear-gradient(135deg, #ff9800 0%, #f57c00 100%);
+            color: white;
+        }
+
+        .btn-warning:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(255, 152, 0, 0.4);
+        }
+
+        .btn-warning:disabled {
+            background: #666;
+            cursor: not-allowed;
+            transform: none;
+        }
+
         .tabs {
             display: flex;
             gap: 5px;
@@ -358,6 +374,7 @@
             </div>
             <button class="btn btn-primary" onclick="loadHotConcepts()">🔥 获取热门概念</button>
             <button class="btn btn-success" onclick="loadHotConcepts(true)">🔄 强制刷新</button>
+            <button class="btn btn-warning" onclick="initAllStocks()" id="initAllBtn">⚡ 一键初始化所有成分股</button>
         </div>
 
         <div class="tabs">
@@ -445,7 +462,7 @@
             <div class="controls" style="margin-bottom: 15px;">
                 <div class="control-group">
                     <label for="stockTopN">显示数量：</label>
-                    <input type="number" id="stockTopN" value="10" min="1" max="100">
+                    <input type="number" id="stockTopN" value="20" min="1" max="100">
                 </div>
                 <button class="btn btn-primary" onclick="reloadStocks()">刷新</button>
             </div>
@@ -478,6 +495,44 @@
         window.onload = function() {
             loadHotConcepts();
         };
+
+        // 一键初始化所有成分股
+        function initAllStocks() {
+            const btn = document.getElementById('initAllBtn');
+            const originalText = btn.textContent;
+            
+            if (confirm('确定要初始化所有概念板块的成分股吗？\n这可能需要几分钟时间...')) {
+                btn.disabled = true;
+                btn.textContent = '⏳ 初始化中...';
+                
+                fetch('/api/init-all-stocks', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ top_n: 20 })
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.code === 200) {
+                        alert(`${data.message}\n\n总计: ${data.data.total}\n成功: ${data.data.success_count}\n失败: ${data.data.failed_count}`);
+                        // 刷新板块统计
+                        if (document.getElementById('stats-tab').classList.contains('active')) {
+                            loadStatistics();
+                        }
+                    } else {
+                        alert('初始化失败: ' + data.message);
+                    }
+                })
+                .catch(err => {
+                    alert('网络错误: ' + err);
+                })
+                .finally(() => {
+                    btn.disabled = false;
+                    btn.textContent = originalText;
+                });
+            }
+        }
 
         // 切换标签
         function switchTab(tab) {

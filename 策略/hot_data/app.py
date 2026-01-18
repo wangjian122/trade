@@ -71,7 +71,7 @@ def get_concept_stocks():
                 'data': None
             }), 400
         
-        top_n = request.args.get('top_n', 10, type=int)
+        top_n = request.args.get('top_n', 20, type=int)
         force_refresh = request.args.get('force_refresh', 'false').lower() == 'true'
         
         data = DataService.get_concept_stocks(
@@ -103,6 +103,27 @@ def get_board_statistics():
             'code': 200,
             'message': 'success',
             'data': data
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': str(e),
+            'data': None
+        }), 500
+
+
+# API: 一键初始化所有成分股
+@app.route('/api/init-all-stocks', methods=['POST'])
+def init_all_stocks():
+    try:
+        top_n = request.json.get('top_n', 20) if request.json else 20
+        
+        result = DataService.init_all_concept_stocks(top_n=top_n)
+        
+        return jsonify({
+            'code': 200 if result['success'] else 500,
+            'message': result['message'],
+            'data': result
         })
     except Exception as e:
         return jsonify({
