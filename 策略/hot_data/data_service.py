@@ -210,83 +210,115 @@ class DataService:
             db.close()
     
     @staticmethod
-    def get_concept_stocks(board_name, top_n=10, force_refresh=False):
+    def get_concept_stocks(board_name, top_n=10, force_refresh=False, query_date=None):
         """
         获取概念板块的成分股（按涨跌幅排序）
         Args:
             board_name: 板块名称
             top_n: 获取前N个
             force_refresh: 是否强制刷新
+            query_date: 查询日期，默认为最新交易日
         """
-        trade_date = DataService.get_latest_trade_date()  # 使用交易日期
+        # 如果没有指定查询日期，使用最新交易日
+        if query_date is None:
+            query_date = DataService.get_latest_trade_date()
+        
+        latest_trade_date = DataService.get_latest_trade_date()
         db = get_db()
         
         try:
             # 先查询数据库
-            if not force_refresh:
-                db_data = db.query(ConceptStock).filter(
-                    and_(
-                        ConceptStock.date == trade_date,
-                        ConceptStock.board_name == board_name,
-                        ConceptStock.is_deleted == False
-                    )
-                ).order_by(ConceptStock.rank).all()
-                
-                # 如果数据库中有数据且数量匹配，直接返回
-                if len(db_data) == top_n:
-                    print(f"使用缓存数据（交易日: {trade_date}）")
-                    return [item.to_dict() for item in db_data]
-                elif len(db_data) > 0:
-                    # 数量不匹配，删除旧数据
-                    db.query(ConceptStock).filter(
-                        and_(
-                            ConceptStock.date == trade_date,
-                            ConceptStock.board_name == board_name
-                        )
-                    ).delete()
-                    db.commit()
-            
-            # 从接口获取最新数据
-            print(f"从接口获取【{board_name}】成分股数据（交易日: {trade_date}）...")
-            df = ak.stock_board_concept_cons_em(symbol=board_name)
-            
-            # 按涨跌幅降序排列，取前N个
-            df_sorted = df.sort_values(by='涨跌幅', ascending=False).head(top_n)
-            
-            # 存入数据库
-            result = []
-            for idx, row in df_sorted.iterrows():
-                stock = ConceptStock(
-                    date=trade_date,  # 使用交易日期
-                    board_name=board_name,
-                    stock_code=str(row.get('代码', '')),
-                    stock_name=row.get('名称', ''),
-                    rank=idx + 1,
-                    latest_price=float(row.get('最新价', 0)),
-                    change_percent=float(row.get('涨跌幅', 0)),
-                    change_amount=float(row.get('涨跌额', 0)),
-                    volume=float(row.get('成交量', 0)),
-                    turnover=float(row.get('成交额', 0)),
-                    amplitude=float(row.get('振幅', 0)),
-                    high=float(row.get('最高', 0)),
-                    low=float(row.get('最低', 0)),
-                    open=float(row.get('今开', 0)),
-                    close_yesterday=float(row.get('昨收', 0)),
-                    volume_ratio=float(row.get('量比', 0)),
-                    turnover_rate=float(row.get('换手率', 0)),
-                    pe_ratio=float(row.get('市盈率-动态', 0)) if pd.notna(row.get('市盈率-动态')) else None,
-                    total_market_cap=float(row.get('总市值', 0))
+            db_data = db.query(ConceptStock).filter(
+                and_(
+                    ConceptStock.date == query_date,
+                    ConceptStock.board_name == board_name,
+                    ConceptStock.is_deleted == False
                 )
-                db.add(stock)
-                result.append(stock.to_dict())
+            ).order_by(ConceptStock.rank).all()
             
-            db.commit()
-            print(f"成功存入 {len(result)} 条成分股数据")
-            return result
+            # 如果数据库中有数据
+            if len(db_data) > 0:
+                # 数量匹配，直接返回
+                if len(db_data) >= top_n:
+                    print(f"✅ 使用缓存数据（日期: {query_date}，数量: {len(db_data)}）")
+                    return [item.to_dict() for item in db_data[:top_n]]
+                
+                # 数量不足但不是最新交易日，也直接返回（历史数据）
+                if query_date < latest_trade_date:
+                    print(f"⚠️ 历史数据不足（日期: {query_date}，数量: {len(db_data)}，需要: {top_n}）")
+                    return [item.to_dict() for item in db_data]
+                
+                # 数量不足且是最新交易日，如果不强制刷新也返回现有数据
+                if not force_refresh:
+                    print(f"⚠️ 数据不足（日期: {query_date}，数量: {len(db_data)}，需要: {top_n}）")
+                    return [item.to_dict() for item in db_data]
+            
+            # 数据库没有数据
+            # 如果查询的不是最新交易日，返回空（历史数据不调用接口）
+            if query_date < latest_trade_date:
+                print(f"❌ 无历史数据（日期: {query_date}）- 历史数据不调用接口")
+                return []
+            
+            # 如果查询的是最新交易日，但强制刷新请求来自历史日期，拒绝
+            if force_refresh and query_date < latest_trade_date:
+                print(f"❌ 拒绝刷新历史数据（日期: {query_date}）- 接口只能获取实时数据")
+                raise Exception("无法刷新历史数据，接口只提供实时数据")
+            
+            # 如果查询的是最新交易日，且没有数据或强制刷新，才调用接口
+            if query_date == latest_trade_date or force_refresh:
+                # 从接口获取最新数据
+                print(f"🔄 从接口获取【{board_name}】成分股数据（交易日: {query_date}）...")
+                df = ak.stock_board_concept_cons_em(symbol=board_name)
+                
+                # 按涨跌幅降序排列，取前N个
+                df_sorted = df.sort_values(by='涨跌幅', ascending=False).head(top_n)
+                
+                # 删除旧数据
+                db.query(ConceptStock).filter(
+                    and_(
+                        ConceptStock.date == query_date,
+                        ConceptStock.board_name == board_name
+                    )
+                ).delete()
+                
+                # 存入数据库
+                result = []
+                for idx, row in df_sorted.iterrows():
+                    stock = ConceptStock(
+                        date=query_date,  # 使用交易日期
+                        board_name=board_name,
+                        stock_code=str(row.get('代码', '')),
+                        stock_name=row.get('名称', ''),
+                        rank=idx + 1,
+                        latest_price=float(row.get('最新价', 0)),
+                        change_percent=float(row.get('涨跌幅', 0)),
+                        change_amount=float(row.get('涨跌额', 0)),
+                        volume=float(row.get('成交量', 0)),
+                        turnover=float(row.get('成交额', 0)),
+                        amplitude=float(row.get('振幅', 0)),
+                        high=float(row.get('最高', 0)),
+                        low=float(row.get('最低', 0)),
+                        open=float(row.get('今开', 0)),
+                        close_yesterday=float(row.get('昨收', 0)),
+                        volume_ratio=float(row.get('量比', 0)),
+                        turnover_rate=float(row.get('换手率', 0)),
+                        pe_ratio=float(row.get('市盈率-动态', 0)) if pd.notna(row.get('市盈率-动态')) else None,
+                        total_market_cap=float(row.get('总市值', 0))
+                    )
+                    db.add(stock)
+                    result.append(stock.to_dict())
+                
+                db.commit()
+                print(f"✅ 成功存入 {len(result)} 条成分股数据")
+                return result
+            
+            # 其他情况返回空
+            print(f"❌ 无数据（日期: {query_date}）")
+            return []
             
         except Exception as e:
             db.rollback()
-            print(f"获取成分股失败: {e}")
+            print(f"❌ 获取成分股失败: {e}")
             raise
         finally:
             db.close()

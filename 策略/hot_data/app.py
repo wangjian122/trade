@@ -73,11 +73,13 @@ def get_concept_stocks():
         
         top_n = request.args.get('top_n', 20, type=int)
         force_refresh = request.args.get('force_refresh', 'false').lower() == 'true'
+        query_date = request.args.get('query_date', None)  # 新增：支持查询指定日期
         
         data = DataService.get_concept_stocks(
             board_name=board_name,
             top_n=top_n,
-            force_refresh=force_refresh
+            force_refresh=force_refresh,
+            query_date=query_date
         )
         
         return jsonify({

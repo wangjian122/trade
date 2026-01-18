@@ -481,7 +481,7 @@
                     <label for="stockTopN">显示数量：</label>
                     <input type="number" id="stockTopN" value="20" min="1" max="100">
                 </div>
-                <button class="btn btn-primary" onclick="reloadStocks()">刷新</button>
+                <button class="btn btn-primary" id="refreshStockBtn" onclick="reloadStocks()">🔄 刷新</button>
             </div>
             <div class="data-table">
                 <table>
@@ -507,6 +507,8 @@
 
     <script>
         let currentBoardName = '';
+        let currentQueryDate = null; // 保存当前查询的日期
+        let latestTradeDate = null; // 保存最新交易日（从第一次API响应中获取）
 
         // 页面加载时自动获取热门概念
         window.onload = function() {
@@ -651,7 +653,7 @@
                     </td>
                     <td>
                         <button class="btn btn-primary" style="padding: 4px 12px; font-size: 12px;" 
-                                onclick="showStocks('${item.board_name}')">
+                                onclick="showStocks('${item.board_name}', '${item.date}')">
                             查看成分股
                         </button>
                     </td>
@@ -700,7 +702,7 @@
                     <td><span class="badge badge-down">${item.fall_count}</span></td>
                     <td>
                         <button class="btn btn-primary" style="padding: 4px 12px; font-size: 12px;" 
-                                onclick="showStocks('${item.board_name}')">
+                                onclick="showStocks('${item.board_name}', '${item.date}')">
                             查看成分股
                         </button>
                     </td>
@@ -752,20 +754,54 @@
         }
 
         // 显示成分股
-        function showStocks(boardName) {
+        function showStocks(boardName, queryDate = null) {
             currentBoardName = boardName;
-            document.getElementById('modal-title').textContent = `【${boardName}】成分股列表`;
+            currentQueryDate = queryDate; // 保存查询日期
+            
+            // 获取今天的日期（YYYY-MM-DD格式）
+            const today = new Date().toISOString().split('T')[0];
+            
+            // 判断是否是历史数据（简单判断：日期早于今天）
+            const isHistorical = queryDate && queryDate < today;
+            
+            // 更新标题
+            let titleSuffix = queryDate ? ` (${queryDate})` : '';
+            if (isHistorical) {
+                titleSuffix += ' [历史数据]';
+            }
+            document.getElementById('modal-title').textContent = `【${boardName}】成分股列表${titleSuffix}`;
+            
+            // 控制刷新按钮状态
+            const refreshBtn = document.getElementById('refreshStockBtn');
+            if (isHistorical) {
+                refreshBtn.disabled = true;
+                refreshBtn.title = '历史数据无法刷新（接口只提供实时数据）';
+                refreshBtn.style.cursor = 'not-allowed';
+                refreshBtn.style.opacity = '0.5';
+            } else {
+                refreshBtn.disabled = false;
+                refreshBtn.title = '从接口获取最新数据';
+                refreshBtn.style.cursor = 'pointer';
+                refreshBtn.style.opacity = '1';
+            }
+            
             document.getElementById('stock-modal').classList.add('active');
-            loadStocks(boardName);
+            loadStocks(boardName, false, queryDate);
         }
 
         // 加载成分股
-        function loadStocks(boardName, forceRefresh = false) {
+        function loadStocks(boardName, forceRefresh = false, queryDate = null) {
             const topN = document.getElementById('stockTopN').value;
             const tbody = document.getElementById('stocks-body');
             tbody.innerHTML = '<tr><td colspan="9" class="loading">加载中</td></tr>';
 
-            fetch(`/api/concept-stocks?board_name=${encodeURIComponent(boardName)}&top_n=${topN}&force_refresh=${forceRefresh}`)
+            // 构建 URL，如果有 queryDate 就传递
+            let url = `/api/concept-stocks?board_name=${encodeURIComponent(boardName)}&top_n=${topN}&force_refresh=${forceRefresh}`;
+            if (queryDate) {
+                url += `&query_date=${queryDate}`;
+            }
+
+            fetch(url)
                 .then(res => res.json())
                 .then(data => {
                     if (data.code === 200) {
@@ -806,7 +842,20 @@
 
         // 重新加载成分股
         function reloadStocks() {
-            loadStocks(currentBoardName, true);
+            // 获取今天的日期
+            const today = new Date().toISOString().split('T')[0];
+            const isHistorical = currentQueryDate && currentQueryDate < today;
+            
+            // 如果是历史数据，不允许刷新
+            if (isHistorical) {
+                alert('⚠️ 历史数据无法刷新\n\n原因：接口只能获取实时数据，无法获取历史数据。');
+                return;
+            }
+            
+            // 确认刷新
+            if (confirm('确定要刷新【' + currentBoardName + '】的成分股数据吗？\n\n将从接口获取最新数据并更新数据库。')) {
+                loadStocks(currentBoardName, true, currentQueryDate);
+            }
         }
 
         // 关闭模态框
