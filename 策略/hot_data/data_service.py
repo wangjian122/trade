@@ -163,8 +163,14 @@ class DataService:
             # 按涨跌幅降序排列，取前N个
             df_sorted = df.sort_values(by='涨跌幅', ascending=False).head(top_n)
             
-            # 删除今天的旧数据
-            db.query(ConceptBoard).filter(ConceptBoard.date == trade_date).delete()
+            # 删除今天的旧数据（板块 + 成分股）
+            print(f"🗑️ 删除当天旧数据...")
+            # 1. 删除当天所有板块数据
+            deleted_boards = db.query(ConceptBoard).filter(ConceptBoard.date == trade_date).delete()
+            # 2. 删除当天所有成分股数据（保持数据干净）
+            deleted_stocks = db.query(ConceptStock).filter(ConceptStock.date == trade_date).delete()
+            print(f"   - 删除板块: {deleted_boards} 条")
+            print(f"   - 删除成分股: {deleted_stocks} 条")
             
             # 存入数据库
             result = []
@@ -186,7 +192,7 @@ class DataService:
                 result.append(concept.to_dict())
             
             db.commit()
-            print(f"成功存入 {len(result)} 条概念板块数据")
+            print(f"✅ 成功存入 {len(result)} 条概念板块数据")
             return result
             
         except Exception as e:
@@ -445,15 +451,16 @@ class DataService:
                     'failed_boards': []
                 }
             
-            total = len(boards)
+            # 提前提取板块名称，避免session失效问题
+            board_names = [board.board_name for board in boards]
+            total = len(board_names)
             success_count = 0
             failed_count = 0
             failed_boards = []
             
             print(f"开始初始化 {total} 个概念板块的成分股（交易日: {trade_date}）...")
             
-            for idx, board in enumerate(boards, 1):
-                board_name = board.board_name
+            for idx, board_name in enumerate(board_names, 1):
                 try:
                     print(f"[{idx}/{total}] 正在获取【{board_name}】成分股...")
                     

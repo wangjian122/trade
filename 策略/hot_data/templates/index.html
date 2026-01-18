@@ -208,20 +208,23 @@
         }
 
         th {
-            padding: 15px;
-            text-align: left;
+            padding: 10px 8px;
+            text-align: center;
             color: #4fc3f7;
             font-weight: 600;
-            font-size: 13px;
+            font-size: 12px;
             text-transform: uppercase;
             letter-spacing: 0.5px;
             border-bottom: 2px solid #4fc3f7;
+            white-space: nowrap;
         }
 
         td {
-            padding: 12px 15px;
+            padding: 8px;
             border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-            font-size: 13px;
+            font-size: 12px;
+            text-align: center;
+            white-space: nowrap;
         }
 
         tbody tr {
@@ -334,9 +337,11 @@
             background: #1e2749;
             padding: 30px;
             border-radius: 12px;
-            max-width: 90%;
+            max-width: 95%;
+            width: 1600px;
             max-height: 90vh;
             overflow-y: auto;
+            overflow-x: auto;
             border: 1px solid rgba(79, 195, 247, 0.3);
             box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
         }
@@ -390,6 +395,7 @@
             </div>
             <button class="btn btn-primary" onclick="loadHotConcepts()">🔥 获取热门概念</button>
             <button class="btn btn-success" onclick="loadHotConcepts(true)">🔄 强制刷新</button>
+            <button class="btn btn-info" id="autoRefreshBtn" onclick="toggleAutoRefresh()">▶️ 开启自动刷新</button>
             <button class="btn btn-warning" onclick="initAllStocks()" id="initAllBtn">⚡ 一键初始化所有成分股</button>
             <button class="btn btn-info" onclick="syncTradingCalendar()" id="syncCalendarBtn">📅 同步交易日历</button>
         </div>
@@ -518,7 +524,14 @@
                             <th>名称</th>
                             <th>最新价</th>
                             <th>涨跌幅</th>
+                            <th>涨跌额</th>
+                            <th>今开</th>
+                            <th>昨收</th>
+                            <th>最高</th>
+                            <th>最低</th>
+                            <th>成交量</th>
                             <th>成交额(万)</th>
+                            <th>振幅</th>
                             <th>换手率</th>
                             <th>市盈率</th>
                             <th>市净率</th>
@@ -535,11 +548,15 @@
         let currentBoardName = '';
         let currentQueryDate = null; // 保存当前查询的日期
         let latestTradeDate = null; // 保存最新交易日（从API获取）
+        let autoRefreshInterval = null; // 自动刷新定时器
+        let autoRefreshEnabled = false; // 是否启用自动刷新
 
         // 页面加载时获取最新交易日
         window.onload = function() {
             fetchLatestTradeDate().then(() => {
                 loadHotConcepts();
+                // 检查是否在交易时间，自动开启刷新
+                checkTradingTime();
             });
         };
 
@@ -679,6 +696,10 @@
                 return;
             }
 
+            // 添加最后更新时间提示
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('zh-CN', { hour12: false });
+            
             tbody.innerHTML = data.map(item => `
                 <tr>
                     <td><strong>${item.rank}</strong></td>
@@ -704,6 +725,102 @@
                     </td>
                 </tr>
             `).join('');
+            
+            // 更新最后更新时间
+            updateLastRefreshTime(timeStr);
+        }
+
+        // 更新最后刷新时间显示
+        function updateLastRefreshTime(timeStr) {
+            let timeDisplay = document.getElementById('lastRefreshTime');
+            if (!timeDisplay) {
+                // 如果不存在，创建一个
+                const container = document.querySelector('#hot-tab .controls');
+                if (container) {
+                    timeDisplay = document.createElement('span');
+                    timeDisplay.id = 'lastRefreshTime';
+                    timeDisplay.style.cssText = 'margin-left: 20px; color: #90a4ae; font-size: 13px;';
+                    container.appendChild(timeDisplay);
+                }
+            }
+            if (timeDisplay) {
+                timeDisplay.textContent = `最后更新: ${timeStr}`;
+            }
+        }
+
+        // 检查是否在交易时间
+        function checkTradingTime() {
+            const now = new Date();
+            const hour = now.getHours();
+            const minute = now.getMinutes();
+            const day = now.getDay(); // 0=周日, 6=周六
+            
+            // 周末不自动刷新
+            if (day === 0 || day === 6) {
+                console.log('周末，不启用自动刷新');
+                return;
+            }
+            
+            // 交易时间：9:30-11:30, 13:00-15:00
+            const isMorning = (hour === 9 && minute >= 30) || (hour === 10) || (hour === 11 && minute <= 30);
+            const isAfternoon = (hour === 13) || (hour === 14) || (hour === 15 && minute === 0);
+            
+            if (isMorning || isAfternoon) {
+                console.log('交易时间，启用自动刷新');
+                startAutoRefresh();
+            } else {
+                console.log('非交易时间');
+            }
+        }
+
+        // 开始自动刷新
+        function startAutoRefresh() {
+            if (autoRefreshEnabled) return; // 已经启用，不重复启动
+            
+            autoRefreshEnabled = true;
+            updateAutoRefreshButton();
+            
+            // 每5分钟刷新一次（强制刷新，获取最新数据）
+            autoRefreshInterval = setInterval(() => {
+                console.log('自动刷新热门概念...');
+                loadHotConcepts(true); // force_refresh = true
+            }, 30 * 1000); // 30秒
+            
+            console.log('自动刷新已启动（每30秒）');
+        }
+
+        // 停止自动刷新
+        function stopAutoRefresh() {
+            if (autoRefreshInterval) {
+                clearInterval(autoRefreshInterval);
+                autoRefreshInterval = null;
+            }
+            autoRefreshEnabled = false;
+            updateAutoRefreshButton();
+            console.log('自动刷新已停止');
+        }
+
+        // 切换自动刷新
+        function toggleAutoRefresh() {
+            if (autoRefreshEnabled) {
+                stopAutoRefresh();
+            } else {
+                startAutoRefresh();
+            }
+        }
+
+        // 更新自动刷新按钮状态
+        function updateAutoRefreshButton() {
+            const btn = document.getElementById('autoRefreshBtn');
+            if (btn) {
+                if (autoRefreshEnabled) {
+                    btn.textContent = '⏸️ 停止自动刷新';
+                    btn.className = 'btn btn-warning';
+                } else {
+                    btn.textContent = '▶️ 开启自动刷新';
+                    btn.className = 'btn btn-info';
+                }
+            }
         }
 
         // 加载所有概念
@@ -897,7 +1014,7 @@
         function renderStocks(data) {
             const tbody = document.getElementById('stocks-body');
             if (!data || data.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: #90a4ae;">暂无数据</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="16" style="text-align: center; color: #90a4ae;">暂无数据</td></tr>';
                 return;
             }
 
@@ -910,7 +1027,16 @@
                     <td class="${item.change_percent >= 0 ? 'positive' : 'negative'}">
                         ${item.change_percent >= 0 ? '+' : ''}${item.change_percent.toFixed(2)}%
                     </td>
+                    <td class="${item.change_amount >= 0 ? 'positive' : 'negative'}">
+                        ${item.change_amount >= 0 ? '+' : ''}${item.change_amount.toFixed(2)}
+                    </td>
+                    <td>${item.open.toFixed(2)}</td>
+                    <td>${item.close_yesterday.toFixed(2)}</td>
+                    <td class="positive">${item.high.toFixed(2)}</td>
+                    <td class="negative">${item.low.toFixed(2)}</td>
+                    <td>${(item.volume / 100).toFixed(0)}</td>
                     <td>${(item.turnover / 10000).toFixed(2)}</td>
+                    <td>${item.amplitude.toFixed(2)}%</td>
                     <td>${item.turnover_rate.toFixed(2)}%</td>
                     <td>${item.pe_ratio ? item.pe_ratio.toFixed(2) : '-'}</td>
                     <td>${item.pb_ratio ? item.pb_ratio.toFixed(2) : '-'}</td>
