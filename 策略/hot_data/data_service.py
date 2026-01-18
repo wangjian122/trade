@@ -197,12 +197,31 @@ class DataService:
             db.close()
     
     @staticmethod
-    def get_all_concepts():
-        """获取数据库中所有概念板块"""
+    def get_all_concepts(start_date=None, end_date=None):
+        """
+        获取数据库中所有概念板块
+        Args:
+            start_date: 开始日期（可选），默认为最新交易日
+            end_date: 结束日期（可选），默认为最新交易日
+        """
         db = get_db()
         try:
+            # 如果没有指定日期范围，默认查询最新交易日
+            if not start_date and not end_date:
+                latest_date = DataService.get_latest_trade_date()
+                start_date = latest_date
+                end_date = latest_date
+            elif start_date and not end_date:
+                end_date = start_date
+            elif not start_date and end_date:
+                start_date = end_date
+            
             concepts = db.query(ConceptBoard).filter(
-                ConceptBoard.is_deleted == False
+                and_(
+                    ConceptBoard.date >= start_date,
+                    ConceptBoard.date <= end_date,
+                    ConceptBoard.is_deleted == False
+                )
             ).order_by(ConceptBoard.date.desc(), ConceptBoard.rank).all()
             
             return [item.to_dict() for item in concepts]
@@ -323,26 +342,46 @@ class DataService:
             db.close()
     
     @staticmethod
-    def get_board_statistics():
-        """获取板块统计数据（涨停、跌停家数）"""
-        trade_date = DataService.get_latest_trade_date()  # 使用交易日期
+    def get_board_statistics(start_date=None, end_date=None):
+        """
+        获取板块统计数据（涨停、跌停家数、近两周排名前5次数）
+        Args:
+            start_date: 开始日期，默认为最新交易日
+            end_date: 结束日期，默认为最新交易日
+        """
+        # 如果没有指定日期范围，默认查询最新交易日
+        if not start_date and not end_date:
+            latest_date = DataService.get_latest_trade_date()
+            start_date = latest_date
+            end_date = latest_date
+        elif start_date and not end_date:
+            end_date = start_date
+        elif not start_date and end_date:
+            start_date = end_date
+        
         db = get_db()
         
         try:
-            # 获取今日所有板块
+            # 获取指定日期范围的所有板块
             boards = db.query(ConceptBoard).filter(
                 and_(
-                    ConceptBoard.date == trade_date,
+                    ConceptBoard.date >= start_date,
+                    ConceptBoard.date <= end_date,
                     ConceptBoard.is_deleted == False
                 )
-            ).all()
+            ).order_by(ConceptBoard.date.desc(), ConceptBoard.rank).all()
+            
+            # 计算两周前的日期（基于查询结束日期）
+            from datetime import datetime, timedelta
+            end_date_obj = datetime.strptime(end_date, '%Y-%m-%d')
+            two_weeks_ago = (end_date_obj - timedelta(days=14)).strftime('%Y-%m-%d')
             
             result = []
             for board in boards:
-                # 查询该板块的所有股票
+                # 查询该板块当天的所有股票
                 stocks = db.query(ConceptStock).filter(
                     and_(
-                        ConceptStock.date == trade_date,
+                        ConceptStock.date == board.date,
                         ConceptStock.board_name == board.board_name,
                         ConceptStock.is_deleted == False
                     )
@@ -352,10 +391,22 @@ class DataService:
                 limit_up_count = sum(1 for s in stocks if s.change_percent >= 9.9)
                 limit_down_count = sum(1 for s in stocks if s.change_percent <= -9.9)
                 
+                # 统计近两周该板块排名前5的次数（基于该记录的日期）
+                top5_count = db.query(ConceptBoard).filter(
+                    and_(
+                        ConceptBoard.board_name == board.board_name,
+                        ConceptBoard.date >= two_weeks_ago,
+                        ConceptBoard.date <= board.date,
+                        ConceptBoard.rank <= 5,
+                        ConceptBoard.is_deleted == False
+                    )
+                ).count()
+                
                 board_dict = board.to_dict()
                 board_dict['limit_up_count'] = limit_up_count
                 board_dict['limit_down_count'] = limit_down_count
                 board_dict['total_stocks'] = len(stocks)
+                board_dict['top5_count_2weeks'] = top5_count  # 近两周排名前5次数
                 result.append(board_dict)
             
             return result

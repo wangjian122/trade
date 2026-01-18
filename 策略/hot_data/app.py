@@ -44,7 +44,11 @@ def get_hot_concepts():
 @app.route('/api/all-concepts', methods=['GET'])
 def get_all_concepts():
     try:
-        data = DataService.get_all_concepts()
+        # 支持日期范围查询
+        start_date = request.args.get('start_date', None)
+        end_date = request.args.get('end_date', None)
+        
+        data = DataService.get_all_concepts(start_date=start_date, end_date=end_date)
         
         return jsonify({
             'code': 200,
@@ -99,7 +103,11 @@ def get_concept_stocks():
 @app.route('/api/board-statistics', methods=['GET'])
 def get_board_statistics():
     try:
-        data = DataService.get_board_statistics()
+        # 支持日期范围查询，默认最新交易日
+        start_date = request.args.get('start_date', None)
+        end_date = request.args.get('end_date', None)
+        
+        data = DataService.get_board_statistics(start_date=start_date, end_date=end_date)
         
         return jsonify({
             'code': 200,

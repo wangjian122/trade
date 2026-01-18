@@ -424,6 +424,18 @@
         </div>
 
         <div id="all-tab" class="tab-content">
+            <div class="controls">
+                <div class="control-group">
+                    <label for="allConceptsStartDate">开始日期：</label>
+                    <input type="date" id="allConceptsStartDate">
+                </div>
+                <div class="control-group">
+                    <label for="allConceptsEndDate">结束日期：</label>
+                    <input type="date" id="allConceptsEndDate">
+                </div>
+                <button class="btn btn-primary" onclick="loadAllConcepts()">🔍 查询</button>
+                <button class="btn btn-success" onclick="resetAllConceptsDate()">🔄 重置（最新）</button>
+            </div>
             <div class="data-table">
                 <table>
                     <thead>
@@ -447,10 +459,23 @@
         </div>
 
         <div id="stats-tab" class="tab-content">
+            <div class="controls">
+                <div class="control-group">
+                    <label for="statsStartDate">开始日期：</label>
+                    <input type="date" id="statsStartDate">
+                </div>
+                <div class="control-group">
+                    <label for="statsEndDate">结束日期：</label>
+                    <input type="date" id="statsEndDate">
+                </div>
+                <button class="btn btn-primary" onclick="loadStatistics()">🔍 查询</button>
+                <button class="btn btn-success" onclick="resetStatsDate()">🔄 重置（最新）</button>
+            </div>
             <div class="data-table">
                 <table>
                     <thead>
                         <tr>
+                            <th>日期</th>
                             <th>板块名称</th>
                             <th>涨跌幅</th>
                             <th>总股票数</th>
@@ -459,10 +484,11 @@
                             <th>上涨家数</th>
                             <th>下跌家数</th>
                             <th>总市值(亿)</th>
+                            <th>2周前5</th>
                         </tr>
                     </thead>
                     <tbody id="stats-body">
-                        <tr><td colspan="8" class="loading">点击"板块统计"标签加载数据</td></tr>
+                        <tr><td colspan="10" class="loading">点击"板块统计"标签加载数据</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -685,7 +711,16 @@
             const tbody = document.getElementById('all-concepts-body');
             tbody.innerHTML = '<tr><td colspan="9" class="loading">加载中</td></tr>';
 
-            fetch('/api/all-concepts')
+            const startDate = document.getElementById('allConceptsStartDate').value;
+            const endDate = document.getElementById('allConceptsEndDate').value;
+
+            let url = '/api/all-concepts';
+            const params = [];
+            if (startDate) params.push(`start_date=${startDate}`);
+            if (endDate) params.push(`end_date=${endDate}`);
+            if (params.length > 0) url += '?' + params.join('&');
+
+            fetch(url)
                 .then(res => res.json())
                 .then(data => {
                     if (data.code === 200) {
@@ -697,6 +732,13 @@
                 .catch(err => {
                     tbody.innerHTML = `<tr><td colspan="9" style="color: #ef5350; text-align: center;">网络错误: ${err}</td></tr>`;
                 });
+        }
+
+        // 重置日期为最新
+        function resetAllConceptsDate() {
+            document.getElementById('allConceptsStartDate').value = '';
+            document.getElementById('allConceptsEndDate').value = '';
+            loadAllConcepts();
         }
 
         // 渲染所有概念
@@ -732,32 +774,49 @@
         // 加载统计数据
         function loadStatistics() {
             const tbody = document.getElementById('stats-body');
-            tbody.innerHTML = '<tr><td colspan="8" class="loading">加载中</td></tr>';
+            tbody.innerHTML = '<tr><td colspan="10" class="loading">加载中</td></tr>';
 
-            fetch('/api/board-statistics')
+            const startDate = document.getElementById('statsStartDate').value;
+            const endDate = document.getElementById('statsEndDate').value;
+
+            let url = '/api/board-statistics';
+            const params = [];
+            if (startDate) params.push(`start_date=${startDate}`);
+            if (endDate) params.push(`end_date=${endDate}`);
+            if (params.length > 0) url += '?' + params.join('&');
+
+            fetch(url)
                 .then(res => res.json())
                 .then(data => {
                     if (data.code === 200) {
                         renderStatistics(data.data);
                     } else {
-                        tbody.innerHTML = `<tr><td colspan="8" style="color: #ef5350; text-align: center;">加载失败: ${data.message}</td></tr>`;
+                        tbody.innerHTML = `<tr><td colspan="10" style="color: #ef5350; text-align: center;">加载失败: ${data.message}</td></tr>`;
                     }
                 })
                 .catch(err => {
-                    tbody.innerHTML = `<tr><td colspan="8" style="color: #ef5350; text-align: center;">网络错误: ${err}</td></tr>`;
+                    tbody.innerHTML = `<tr><td colspan="10" style="color: #ef5350; text-align: center;">网络错误: ${err}</td></tr>`;
                 });
+        }
+
+        // 重置为最新日期
+        function resetStatsDate() {
+            document.getElementById('statsStartDate').value = '';
+            document.getElementById('statsEndDate').value = '';
+            loadStatistics();
         }
 
         // 渲染统计数据
         function renderStatistics(data) {
             const tbody = document.getElementById('stats-body');
             if (!data || data.length === 0) {
-                tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #90a4ae;">暂无数据</td></tr>';
+                tbody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: #90a4ae;">暂无数据</td></tr>';
                 return;
             }
 
             tbody.innerHTML = data.map(item => `
                 <tr>
+                    <td>${item.date}</td>
                     <td><strong>${item.board_name}</strong></td>
                     <td class="${item.change_percent >= 0 ? 'positive' : 'negative'}">
                         ${item.change_percent >= 0 ? '+' : ''}${item.change_percent.toFixed(2)}%
@@ -768,6 +827,7 @@
                     <td><span class="badge badge-up">${item.rise_count}</span></td>
                     <td><span class="badge badge-down">${item.fall_count}</span></td>
                     <td>${(item.total_market_cap / 100000000).toFixed(2)}</td>
+                    <td><span class="badge" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); font-size: 13px;">${item.top5_count_2weeks || 0}</span></td>
                 </tr>
             `).join('');
         }
