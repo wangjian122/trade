@@ -4,7 +4,9 @@ Flask Web应用 - 主程序
 from flask import Flask, render_template, request, jsonify
 from flask_cors import CORS
 from data_service import DataService
-from database import init_db
+from analysis_service import WyckoffAnalysisService
+from database import init_db, get_db, StockAnalysisResult
+from sqlalchemy import and_
 
 app = Flask(__name__)
 CORS(app)
@@ -175,6 +177,129 @@ def get_latest_trade_date():
             'data': {
                 'trade_date': trade_date
             }
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': str(e),
+            'data': None
+        }), 500
+
+
+# API: 分析单只股票
+@app.route('/api/analyze-stock', methods=['POST'])
+def analyze_stock():
+    try:
+        data = request.json
+        stock_code = data.get('stock_code')
+        trade_date = data.get('trade_date', None)
+        
+        if not stock_code:
+            return jsonify({
+                'code': 400,
+                'message': '股票代码不能为空',
+                'data': None
+            }), 400
+        
+        # 执行分析
+        result = WyckoffAnalysisService.analyze_stock(stock_code, trade_date)
+        
+        return jsonify({
+            'code': 200,
+            'message': 'success',
+            'data': result
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': str(e),
+            'data': None
+        }), 500
+
+
+# API: 批量分析成分股
+@app.route('/api/analyze-concept-stocks', methods=['POST'])
+def analyze_concept_stocks():
+    try:
+        data = request.json
+        board_name = data.get('board_name')
+        trade_date = data.get('trade_date', None)
+        
+        if not board_name:
+            return jsonify({
+                'code': 400,
+                'message': '板块名称不能为空',
+                'data': None
+            }), 400
+        
+        if not trade_date:
+            trade_date = DataService.get_latest_trade_date()
+        
+        # 获取该板块的成分股
+        concept_stocks_data = DataService.get_concept_stocks(board_name=board_name, query_date=trade_date)
+        
+        if not concept_stocks_data or len(concept_stocks_data) == 0:
+            return jsonify({
+                'code': 404,
+                'message': '未找到该板块的成分股',
+                'data': None
+            }), 404
+        
+        # 提取股票代码
+        stock_codes = [stock['stock_code'] for stock in concept_stocks_data]
+        
+        # 批量分析
+        results = WyckoffAnalysisService.analyze_multiple_stocks(stock_codes, trade_date)
+        
+        return jsonify({
+            'code': 200,
+            'message': 'success',
+            'data': {
+                'board_name': board_name,
+                'total': len(results),
+                'results': results
+            }
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': str(e),
+            'data': None
+        }), 500
+
+
+# API: 查询分析结果
+@app.route('/api/analysis-results', methods=['GET'])
+def get_analysis_results():
+    try:
+        stock_code = request.args.get('stock_code', None)
+        start_date = request.args.get('start_date', None)
+        end_date = request.args.get('end_date', None)
+        pass_status = request.args.get('pass_status', None)  # passed/warning/failed
+        
+        db = get_db()
+        query = db.query(StockAnalysisResult)
+        
+        if stock_code:
+            query = query.filter(StockAnalysisResult.stock_code == stock_code)
+        if start_date:
+            query = query.filter(StockAnalysisResult.analysis_date >= start_date)
+        if end_date:
+            query = query.filter(StockAnalysisResult.analysis_date <= end_date)
+        if pass_status:
+            query = query.filter(StockAnalysisResult.pass_status == pass_status)
+        
+        results = query.order_by(StockAnalysisResult.analysis_date.desc(), 
+                                 StockAnalysisResult.total_score.desc()).all()
+        
+        data = [result.to_dict() for result in results]
+        
+        db.close()
+        
+        return jsonify({
+            'code': 200,
+            'message': 'success',
+            'data': data
         })
     except Exception as e:
         return jsonify({

@@ -404,6 +404,7 @@
             <button class="tab active" onclick="switchTab('hot')">🔥 热门概念</button>
             <button class="tab" onclick="switchTab('all')">📋 所有概念</button>
             <button class="tab" onclick="switchTab('stats')">📊 板块统计</button>
+            <button class="tab" onclick="switchTab('analysis')">🔍 威科夫分析</button>
         </div>
 
         <div id="hot-tab" class="tab-content active">
@@ -499,6 +500,47 @@
                 </table>
             </div>
         </div>
+
+        <div id="analysis-tab" class="tab-content">
+            <div class="controls" style="margin-bottom: 20px;">
+                <h3 style="color: #4fc3f7; margin-bottom: 15px;">🔍 威科夫技术分析</h3>
+                <div class="control-group">
+                    <label for="analysisStockCode">股票代码：</label>
+                    <input type="text" id="analysisStockCode" placeholder="输入股票代码(如: 000001)" style="width: 200px;">
+                    <button class="btn btn-primary" onclick="analyzeStock()">📊 分析</button>
+                </div>
+                <div style="margin-top: 10px; color: #b0bec5; font-size: 13px;">
+                    💡 提示: 输入股票代码进行威科夫技术分析，或在成分股列表中点击"分析全部"批量分析板块成分股
+                </div>
+            </div>
+
+            <div id="analysis-result" style="display: none;">
+                <div class="data-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>股票</th>
+                                <th>状态</th>
+                                <th>评分</th>
+                                <th>热门概念</th>
+                                <th>周线趋势</th>
+                                <th>日线趋势</th>
+                                <th>潮汐分析</th>
+                                <th>操作</th>
+                            </tr>
+                        </thead>
+                        <tbody id="analysis-body">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div id="analysis-loading" style="display: none; text-align: center; padding: 40px; color: #b0bec5;">
+                <div style="font-size: 32px; margin-bottom: 15px;">⏳</div>
+                <div style="font-size: 16px;">正在分析中,请稍候...</div>
+                <div id="analysis-progress" style="margin-top: 10px; font-size: 14px;"></div>
+            </div>
+        </div>
     </div>
 
     <!-- 成分股模态框 -->
@@ -514,6 +556,7 @@
                     <input type="number" id="stockTopN" value="20" min="1" max="100">
                 </div>
                 <button class="btn btn-primary" id="refreshStockBtn" onclick="reloadStocks()">🔄 刷新</button>
+                <button class="btn btn-success" onclick="analyzeConceptStocks()">🔍 分析全部</button>
             </div>
             <div class="data-table">
                 <table>
@@ -540,6 +583,18 @@
                     <tbody id="stocks-body">
                     </tbody>
                 </table>
+            </div>
+        </div>
+    </div>
+
+    <!-- 分析详情模态框 -->
+    <div id="analysis-detail-modal" class="modal">
+        <div class="modal-content" style="max-width: 900px;">
+            <div class="modal-header">
+                <h2 id="analysis-detail-title">分析详情</h2>
+                <button class="close-btn" onclick="closeAnalysisDetailModal()">&times;</button>
+            </div>
+            <div id="analysis-detail-content" style="padding: 20px; color: #e0e6ed; line-height: 1.8;">
             </div>
         </div>
     </div>
@@ -665,6 +720,9 @@
                 document.querySelector('.tab:nth-child(3)').classList.add('active');
                 document.getElementById('stats-tab').classList.add('active');
                 loadStatistics();
+            } else if (tab === 'analysis') {
+                document.querySelector('.tab:nth-child(4)').classList.add('active');
+                document.getElementById('analysis-tab').classList.add('active');
             }
         }
 
@@ -1072,6 +1130,258 @@
                 closeModal();
             }
         });
+
+        // ==================== 威科夫分析功能 ====================
+        
+        // 分析单只股票
+        function analyzeStock() {
+            const stockCode = document.getElementById('analysisStockCode').value.trim();
+            if (!stockCode) {
+                alert('请输入股票代码！');
+                return;
+            }
+
+            showAnalysisLoading('正在分析: ' + stockCode);
+
+            fetch('/api/analyze-stock', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    stock_code: stockCode,
+                    trade_date: latestTradeDate
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                hideAnalysisLoading();
+                if (data.code === 200) {
+                    renderAnalysisResults([data.data]);
+                } else {
+                    alert('分析失败: ' + data.message);
+                }
+            })
+            .catch(err => {
+                hideAnalysisLoading();
+                alert('网络错误: ' + err);
+            });
+        }
+
+        // 分析板块成分股
+        function analyzeConceptStocks() {
+            if (!currentBoardName) {
+                alert('请先选择一个板块！');
+                return;
+            }
+
+            if (!confirm(`确定要分析【${currentBoardName}】板块的所有成分股吗？\n这可能需要几分钟时间。`)) {
+                return;
+            }
+
+            showAnalysisLoading(`正在分析【${currentBoardName}】板块成分股...`);
+            
+            fetch('/api/analyze-concept-stocks', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    board_name: currentBoardName,
+                    trade_date: currentQueryDate || latestTradeDate
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                hideAnalysisLoading();
+                if (data.code === 200) {
+                    closeModal(); // 关闭成分股模态框
+                    switchTab('analysis'); // 切换到分析Tab
+                    renderAnalysisResults(data.data.results);
+                    alert(`分析完成！\n板块: ${data.data.board_name}\n总计: ${data.data.total} 只股票`);
+                } else {
+                    alert('分析失败: ' + data.message);
+                }
+            })
+            .catch(err => {
+                hideAnalysisLoading();
+                alert('网络错误: ' + err);
+            });
+        }
+
+        // 显示分析加载状态
+        function showAnalysisLoading(message) {
+            document.getElementById('analysis-result').style.display = 'none';
+            document.getElementById('analysis-loading').style.display = 'block';
+            document.getElementById('analysis-progress').textContent = message;
+        }
+
+        // 隐藏分析加载状态
+        function hideAnalysisLoading() {
+            document.getElementById('analysis-loading').style.display = 'none';
+            document.getElementById('analysis-result').style.display = 'block';
+        }
+
+        // 渲染分析结果
+        function renderAnalysisResults(results) {
+            const tbody = document.getElementById('analysis-body');
+            
+            if (!results || results.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #90a4ae;">暂无分析结果</td></tr>';
+                return;
+            }
+
+            // 按评分降序排序
+            results.sort((a, b) => (b.total_score || 0) - (a.total_score || 0));
+
+            tbody.innerHTML = results.map(item => {
+                const statusIcon = getStatusIcon(item.pass_status);
+                const statusColor = getStatusColor(item.pass_status);
+                const scoreColor = getScoreColor(item.total_score || 0);
+
+                return `
+                    <tr>
+                        <td>
+                            <div style="font-weight: bold;">${item.stock_name || '未知'}</div>
+                            <div style="font-size: 12px; color: #90a4ae;">${item.stock_code || ''}</div>
+                        </td>
+                        <td>
+                            <span style="color: ${statusColor}; font-size: 24px;">${statusIcon}</span>
+                            <div style="font-size: 12px; margin-top: 5px;">${getStatusText(item.pass_status)}</div>
+                        </td>
+                        <td>
+                            <div style="font-size: 24px; font-weight: bold; color: ${scoreColor};">${item.total_score || 0}</div>
+                            <div style="font-size: 12px; color: #90a4ae;">/ 100</div>
+                        </td>
+                        <td>
+                            ${item.is_hot_concept ? 
+                                `<span style="color: #ff9800;">🔥 ${item.hot_concepts || ''}</span>` : 
+                                '<span style="color: #90a4ae;">非热门</span>'}
+                        </td>
+                        <td>${getCheckIcon(item.week_trend_pass)}</td>
+                        <td>${getCheckIcon(item.day_trend_pass)}</td>
+                        <td>${getCheckIcon(item.tide_pass)}</td>
+                        <td>
+                            <button class="btn btn-info btn-sm" onclick='showAnalysisDetail(${JSON.stringify(item).replace(/'/g, "\\'")})'
+                                    style="padding: 4px 10px; font-size: 12px;">📊 详情</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // 获取状态图标
+        function getStatusIcon(status) {
+            if (status === 'passed') return '✅';
+            if (status === 'warning') return '⚠️';
+            return '❌';
+        }
+
+        // 获取状态颜色
+        function getStatusColor(status) {
+            if (status === 'passed') return '#4caf50';
+            if (status === 'warning') return '#ff9800';
+            return '#ef5350';
+        }
+
+        // 获取状态文字
+        function getStatusText(status) {
+            if (status === 'passed') return '通过';
+            if (status === 'warning') return '警告';
+            return '未通过';
+        }
+
+        // 获取评分颜色
+        function getScoreColor(score) {
+            if (score >= 80) return '#4caf50';
+            if (score >= 60) return '#ff9800';
+            return '#ef5350';
+        }
+
+        // 获取通过/不通过图标
+        function getCheckIcon(passed) {
+            return passed ? '<span style="color: #4caf50; font-size: 20px;">✓</span>' : 
+                           '<span style="color: #ef5350; font-size: 20px;">✗</span>';
+        }
+
+        // 显示分析详情
+        function showAnalysisDetail(item) {
+            const modal = document.getElementById('analysis-detail-modal');
+            const title = document.getElementById('analysis-detail-title');
+            const content = document.getElementById('analysis-detail-content');
+
+            title.textContent = `${item.stock_name}(${item.stock_code}) - 威科夫分析详情`;
+
+            // 解析详细数据
+            let detailData = null;
+            try {
+                detailData = JSON.parse(item.detail_data || '{}');
+            } catch (e) {
+                detailData = {};
+            }
+
+            content.innerHTML = `
+                <div style="background: #1a2332; padding: 20px; border-radius: 8px; margin-bottom: 15px;">
+                    <h3 style="color: #4fc3f7; margin-bottom: 15px;">📊 综合评分: ${item.total_score}/100</h3>
+                    <div style="background: #0f1729; padding: 10px; border-radius: 6px; border-left: 4px solid ${getStatusColor(item.pass_status)};">
+                        <strong style="color: ${getStatusColor(item.pass_status)};">${getStatusIcon(item.pass_status)} ${getStatusText(item.pass_status)}</strong>
+                    </div>
+                </div>
+
+                <div style="background: #1a2332; padding: 20px; border-radius: 8px; margin-bottom: 15px;">
+                    <h3 style="color: #4fc3f7; margin-bottom: 15px;">📝 分析总结</h3>
+                    <pre style="white-space: pre-wrap; font-family: inherit; line-height: 1.8; margin: 0;">${item.summary || '暂无总结'}</pre>
+                </div>
+
+                <div style="background: #1a2332; padding: 20px; border-radius: 8px; margin-bottom: 15px;">
+                    <h3 style="color: #4fc3f7; margin-bottom: 15px;">💡 操作建议</h3>
+                    <pre style="white-space: pre-wrap; font-family: inherit; line-height: 1.8; margin: 0;">${item.advice || '暂无建议'}</pre>
+                </div>
+
+                <div style="background: #1a2332; padding: 20px; border-radius: 8px; margin-bottom: 15px;">
+                    <h3 style="color: #4fc3f7; margin-bottom: 15px;">📈 周线趋势分析</h3>
+                    <div style="margin-left: 15px;">
+                        <p><strong>通过状态:</strong> ${getCheckIcon(item.week_trend_pass)} ${item.week_trend_pass ? '通过' : '不通过'}</p>
+                        <p><strong>分析原因:</strong> ${item.week_trend_reason || '暂无'}</p>
+                        <p><strong>成交量递增:</strong> ${getCheckIcon(item.week_volume_increase)} ${item.week_volume_increase ? '是' : '否'}</p>
+                        <p><strong>涨幅递增:</strong> ${getCheckIcon(item.week_price_increase)} ${item.week_price_increase ? '是' : '否'}</p>
+                    </div>
+                </div>
+
+                <div style="background: #1a2332; padding: 20px; border-radius: 8px; margin-bottom: 15px;">
+                    <h3 style="color: #4fc3f7; margin-bottom: 15px;">📊 日线趋势分析</h3>
+                    <div style="margin-left: 15px;">
+                        <p><strong>通过状态:</strong> ${getCheckIcon(item.day_trend_pass)} ${item.day_trend_pass ? '通过' : '不通过'}</p>
+                        <p><strong>分析原因:</strong> ${item.day_trend_reason || '暂无'}</p>
+                        <p><strong>标杆量能:</strong> ${item.day_has_benchmark_volume ? `✅ 存在 (${item.day_benchmark_date}, ${(item.day_benchmark_ratio || 0).toFixed(2)}倍)` : '❌ 不存在'}</p>
+                        <p><strong>成交量递增:</strong> ${getCheckIcon(item.day_volume_increase)} ${item.day_volume_increase ? '是' : '否'}</p>
+                        <p><strong>涨幅递增:</strong> ${getCheckIcon(item.day_price_increase)} ${item.day_price_increase ? '是' : '否'}</p>
+                    </div>
+                </div>
+
+                <div style="background: #1a2332; padding: 20px; border-radius: 8px;">
+                    <h3 style="color: #4fc3f7; margin-bottom: 15px;">🌊 15分钟潮汐分析</h3>
+                    <div style="margin-left: 15px;">
+                        <p><strong>通过状态:</strong> ${getCheckIcon(item.tide_pass)} ${item.tide_pass ? '通过' : '不通过'}</p>
+                        <p><strong>分析原因:</strong> ${item.tide_reason || '暂无'}</p>
+                        <p><strong>最大量能:</strong> ${(item.tide_max_volume || 0).toFixed(0)} (时间: ${item.tide_max_time || '未知'})</p>
+                        <p><strong>量能递增:</strong> ${getCheckIcon(item.tide_volume_increase)} ${item.tide_volume_increase ? '是' : '否'}</p>
+                        <p><strong>涨幅递增:</strong> ${getCheckIcon(item.tide_price_increase)} ${item.tide_price_increase ? '是' : '否'}</p>
+                    </div>
+                </div>
+            `;
+
+            modal.style.display = 'block';
+        }
+
+        // 关闭分析详情模态框
+        function closeAnalysisDetailModal() {
+            document.getElementById('analysis-detail-modal').style.display = 'none';
+        }
+
+        // 点击模态框外部关闭
+        window.onclick = function(event) {
+            const modal = document.getElementById('analysis-detail-modal');
+            if (event.target === modal) {
+                closeAnalysisDetailModal();
+            }
+        };
     </script>
 </body>
 </html>

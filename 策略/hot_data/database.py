@@ -1,7 +1,7 @@
 """
 数据库配置和模型定义
 """
-from sqlalchemy import create_engine, Column, Integer, String, Float, DateTime, Boolean, Text
+from sqlalchemy import create_engine, Column, Integer, String, Float, DateTime, Boolean, Text, JSON
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 from datetime import datetime
@@ -124,6 +124,96 @@ class TradingCalendar(Base):
             'id': self.id,
             'trade_date': self.trade_date,
             'is_trading_day': self.is_trading_day,
+            'created_at': self.created_at.strftime('%Y-%m-%d %H:%M:%S') if self.created_at else None,
+            'updated_at': self.updated_at.strftime('%Y-%m-%d %H:%M:%S') if self.updated_at else None
+        }
+
+
+# 股票分析结果表
+class StockAnalysisResult(Base):
+    __tablename__ = "stock_analysis_results"
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    stock_code = Column(String(20), nullable=False, index=True, comment="股票代码")
+    stock_name = Column(String(100), nullable=False, comment="股票名称")
+    analysis_date = Column(String(20), nullable=False, index=True, comment="分析日期")
+    
+    # 热门概念判断
+    is_hot_concept = Column(Boolean, default=False, comment="是否热门概念股")
+    hot_concepts = Column(Text, comment="所属热门概念(逗号分隔)")
+    
+    # 板块信息
+    board_name = Column(String(100), comment="所属板块")
+    board_rank = Column(Integer, comment="板块排名")
+    
+    # 周线趋势分析
+    week_trend_pass = Column(Boolean, default=False, comment="周线趋势是否通过")
+    week_trend_reason = Column(Text, comment="周线趋势分析原因")
+    week_volume_increase = Column(Boolean, comment="周线成交量是否上涨")
+    week_price_increase = Column(Boolean, comment="周线涨幅是否上涨")
+    week_wyckoff_pass = Column(Boolean, comment="周线是否符合威科夫定律")
+    
+    # 日线趋势分析
+    day_trend_pass = Column(Boolean, default=False, comment="日线趋势是否通过")
+    day_trend_reason = Column(Text, comment="日线趋势分析原因")
+    day_has_benchmark_volume = Column(Boolean, comment="是否有标杆量能")
+    day_benchmark_date = Column(String(20), comment="标杆量能日期")
+    day_benchmark_ratio = Column(Float, comment="标杆量能倍数")
+    day_volume_increase = Column(Boolean, comment="日线成交量是否上涨")
+    day_price_increase = Column(Boolean, comment="日线涨幅是否上涨")
+    day_wyckoff_pass = Column(Boolean, comment="日线是否符合威科夫定律")
+    
+    # 15分钟潮汐分析
+    tide_pass = Column(Boolean, default=False, comment="潮汐分析是否通过")
+    tide_reason = Column(Text, comment="潮汐分析原因")
+    tide_max_volume = Column(Float, comment="当天15分钟最大成交量")
+    tide_max_time = Column(String(20), comment="最大成交量时间")
+    tide_volume_increase = Column(Boolean, comment="潮汐成交量是否上涨")
+    tide_price_increase = Column(Boolean, comment="潮汐涨幅是否上涨")
+    tide_wyckoff_pass = Column(Boolean, comment="潮汐是否符合威科夫定律")
+    
+    # 个股分析（同板块逻辑）
+    stock_week_pass = Column(Boolean, default=False, comment="个股周线是否通过")
+    stock_day_pass = Column(Boolean, default=False, comment="个股日线是否通过")
+    stock_tide_pass = Column(Boolean, default=False, comment="个股潮汐是否通过")
+    
+    # 综合评分和结论
+    total_score = Column(Integer, comment="综合评分(0-100)")
+    pass_status = Column(String(20), comment="通过状态: passed/failed/warning")
+    summary = Column(Text, comment="分析总结")
+    advice = Column(Text, comment="操作建议")
+    
+    # 详细数据(JSON格式存储原始分析数据)
+    detail_data = Column(Text, comment="详细分析数据(JSON)")
+    
+    created_at = Column(DateTime, default=datetime.now, comment="创建时间")
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now, comment="修改时间")
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'stock_code': self.stock_code,
+            'stock_name': self.stock_name,
+            'analysis_date': self.analysis_date,
+            'is_hot_concept': self.is_hot_concept,
+            'hot_concepts': self.hot_concepts,
+            'board_name': self.board_name,
+            'board_rank': self.board_rank,
+            'week_trend_pass': self.week_trend_pass,
+            'week_trend_reason': self.week_trend_reason,
+            'day_trend_pass': self.day_trend_pass,
+            'day_trend_reason': self.day_trend_reason,
+            'day_has_benchmark_volume': self.day_has_benchmark_volume,
+            'tide_pass': self.tide_pass,
+            'tide_reason': self.tide_reason,
+            'stock_week_pass': self.stock_week_pass,
+            'stock_day_pass': self.stock_day_pass,
+            'stock_tide_pass': self.stock_tide_pass,
+            'total_score': self.total_score,
+            'pass_status': self.pass_status,
+            'summary': self.summary,
+            'advice': self.advice,
+            'detail_data': self.detail_data,
             'created_at': self.created_at.strftime('%Y-%m-%d %H:%M:%S') if self.created_at else None,
             'updated_at': self.updated_at.strftime('%Y-%m-%d %H:%M:%S') if self.updated_at else None
         }
