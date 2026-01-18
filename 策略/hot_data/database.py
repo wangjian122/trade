@@ -111,6 +111,26 @@ class ConceptStock(Base):
         }
 
 
+# 交易日历表
+class TradingCalendar(Base):
+    __tablename__ = "trading_calendar"
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    trade_date = Column(String(20), nullable=False, unique=True, index=True, comment="交易日期")
+    is_trading_day = Column(Boolean, default=True, comment="是否交易日")
+    created_at = Column(DateTime, default=datetime.now, comment="创建时间")
+    updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now, comment="修改时间")
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'trade_date': self.trade_date,
+            'is_trading_day': self.is_trading_day,
+            'created_at': self.created_at.strftime('%Y-%m-%d %H:%M:%S') if self.created_at else None,
+            'updated_at': self.updated_at.strftime('%Y-%m-%d %H:%M:%S') if self.updated_at else None
+        }
+
+
 def init_db():
     """初始化数据库"""
     # 创建数据库（如果不存在）

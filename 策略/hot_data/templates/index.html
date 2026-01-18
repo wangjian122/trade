@@ -134,6 +134,22 @@
             transform: none;
         }
 
+        .btn-info {
+            background: linear-gradient(135deg, #00bcd4 0%, #0097a7 100%);
+            color: white;
+        }
+
+        .btn-info:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 20px rgba(0, 188, 212, 0.4);
+        }
+
+        .btn-info:disabled {
+            background: #666;
+            cursor: not-allowed;
+            transform: none;
+        }
+
         .tabs {
             display: flex;
             gap: 5px;
@@ -375,6 +391,7 @@
             <button class="btn btn-primary" onclick="loadHotConcepts()">🔥 获取热门概念</button>
             <button class="btn btn-success" onclick="loadHotConcepts(true)">🔄 强制刷新</button>
             <button class="btn btn-warning" onclick="initAllStocks()" id="initAllBtn">⚡ 一键初始化所有成分股</button>
+            <button class="btn btn-info" onclick="syncTradingCalendar()" id="syncCalendarBtn">📅 同步交易日历</button>
         </div>
 
         <div class="tabs">
@@ -522,6 +539,40 @@
                         }
                     } else {
                         alert('初始化失败: ' + data.message);
+                    }
+                })
+                .catch(err => {
+                    alert('网络错误: ' + err);
+                })
+                .finally(() => {
+                    btn.disabled = false;
+                    btn.textContent = originalText;
+                });
+            }
+        }
+
+        // 同步交易日历
+        function syncTradingCalendar() {
+            const btn = document.getElementById('syncCalendarBtn');
+            const originalText = btn.textContent;
+            
+            if (confirm('确定要同步交易日历吗？\n将从新浪财经获取最近3年的交易日数据...')) {
+                btn.disabled = true;
+                btn.textContent = '⏳ 同步中...';
+                
+                fetch('/api/sync-trading-calendar', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ years: 3 })
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.code === 200) {
+                        alert(`${data.message}\n\n共同步 ${data.data.count} 条交易日\n日期范围: ${data.data.min_date} ~ ${data.data.max_date}`);
+                    } else {
+                        alert('同步失败: ' + data.message);
                     }
                 })
                 .catch(err => {

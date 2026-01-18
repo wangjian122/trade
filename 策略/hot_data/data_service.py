@@ -3,12 +3,132 @@
 """
 import akshare as ak
 import pandas as pd
-from datetime import datetime
-from sqlalchemy import and_
-from database import get_db, ConceptBoard, ConceptStock
+from datetime import datetime, timedelta
+from sqlalchemy import and_, desc
+from database import get_db, ConceptBoard, ConceptStock, TradingCalendar
 
 
 class DataService:
+    
+    @staticmethod
+    def sync_trading_calendar(years=3):
+        """
+        同步交易日历到数据库
+        Args:
+            years: 同步最近N年的数据，默认3年
+        Returns:
+            dict: 同步结果
+        """
+        db = get_db()
+        try:
+            print(f"开始同步交易日历（最近{years}年）...")
+            
+            # 从 akshare 获取交易日历
+            df = ak.tool_trade_date_hist_sina()
+            df['trade_date'] = pd.to_datetime(df['trade_date']).dt.strftime('%Y-%m-%d')
+            
+            # 只保留最近N年的数据
+            start_date = (datetime.now() - timedelta(days=365*years)).strftime('%Y-%m-%d')
+            df = df[df['trade_date'] >= start_date]
+            
+            # 清空旧数据
+            db.query(TradingCalendar).delete()
+            
+            # 批量插入
+            count = 0
+            for _, row in df.iterrows():
+                calendar = TradingCalendar(
+                    trade_date=row['trade_date'],
+                    is_trading_day=True
+                )
+                db.add(calendar)
+                count += 1
+            
+            db.commit()
+            
+            # 获取日期范围
+            min_date = df['trade_date'].min()
+            max_date = df['trade_date'].max()
+            
+            print(f"✅ 交易日历同步完成！共 {count} 条记录")
+            print(f"日期范围: {min_date} ~ {max_date}")
+            
+            return {
+                'success': True,
+                'message': f'同步成功！共 {count} 条交易日',
+                'count': count,
+                'min_date': min_date,
+                'max_date': max_date
+            }
+            
+        except Exception as e:
+            db.rollback()
+            print(f"同步交易日历失败: {e}")
+            return {
+                'success': False,
+                'message': f'同步失败: {str(e)}',
+                'count': 0
+            }
+        finally:
+            db.close()
+    
+    @staticmethod
+    def get_latest_trade_date():
+        """
+        获取最近的交易日期
+        优先从数据库查询，如果没有则调用接口并缓存
+        """
+        db = get_db()
+        try:
+            today = datetime.now().strftime('%Y-%m-%d')
+            
+            # 先从数据库查询
+            latest_trade = db.query(TradingCalendar).filter(
+                and_(
+                    TradingCalendar.trade_date <= today,
+                    TradingCalendar.is_trading_day == True
+                )
+            ).order_by(desc(TradingCalendar.trade_date)).first()
+            
+            if latest_trade:
+                # 找到了，直接返回
+                print(f"📅 使用缓存交易日: {latest_trade.trade_date}")
+                return latest_trade.trade_date
+            
+            # 数据库没有数据，从接口获取
+            print("⚠️ 交易日历未初始化，正在从接口获取...")
+            
+            try:
+                df = ak.tool_trade_date_hist_sina()
+                df['trade_date'] = pd.to_datetime(df['trade_date']).dt.strftime('%Y%m%d')
+                
+                trade_dates = sorted(df['trade_date'].tolist(), reverse=True)
+                today_str = datetime.now().strftime('%Y%m%d')
+                
+                for trade_date in trade_dates:
+                    if trade_date <= today_str:
+                        result = datetime.strptime(trade_date, '%Y%m%d').strftime('%Y-%m-%d')
+                        print(f"📅 从接口获取交易日: {result}")
+                        print("💡 提示: 建议同步交易日历到数据库以提高性能")
+                        return result
+                
+                return today
+                
+            except Exception as e:
+                print(f"⚠️ 接口获取失败，使用简单判断: {e}")
+                # 降级方案：周末判断
+                today_obj = datetime.now()
+                weekday = today_obj.weekday()
+                
+                if weekday == 5:  # 周六
+                    return (today_obj - timedelta(days=1)).strftime('%Y-%m-%d')
+                elif weekday == 6:  # 周日
+                    return (today_obj - timedelta(days=2)).strftime('%Y-%m-%d')
+                else:
+                    return today
+                    
+        finally:
+            db.close()
     
     @staticmethod
     def get_hot_concepts(top_n=10, force_refresh=False):
@@ -18,7 +138,7 @@ class DataService:
             top_n: 获取前N个
             force_refresh: 是否强制刷新
         """
-        today = datetime.now().strftime('%Y-%m-%d')
+        trade_date = DataService.get_latest_trade_date()  # 使用交易日期
         db = get_db()
         
         try:
@@ -26,30 +146,31 @@ class DataService:
             if not force_refresh:
                 db_data = db.query(ConceptBoard).filter(
                     and_(
-                        ConceptBoard.date == today,
+                        ConceptBoard.date == trade_date,
                         ConceptBoard.is_deleted == False
                     )
                 ).order_by(ConceptBoard.rank).all()
                 
                 # 如果数据库中有数据且数量匹配，直接返回
                 if len(db_data) == top_n:
+                    print(f"使用缓存数据（交易日: {trade_date}）")
                     return [item.to_dict() for item in db_data]
             
             # 否则从接口获取最新数据
-            print(f"从接口获取热门概念板块数据...")
+            print(f"从接口获取热门概念板块数据（交易日: {trade_date}）...")
             df = ak.stock_board_concept_name_em()
             
             # 按涨跌幅降序排列，取前N个
             df_sorted = df.sort_values(by='涨跌幅', ascending=False).head(top_n)
             
             # 删除今天的旧数据
-            db.query(ConceptBoard).filter(ConceptBoard.date == today).delete()
+            db.query(ConceptBoard).filter(ConceptBoard.date == trade_date).delete()
             
             # 存入数据库
             result = []
             for idx, row in df_sorted.iterrows():
                 concept = ConceptBoard(
-                    date=today,
+                    date=trade_date,  # 使用交易日期
                     board_name=row.get('板块名称', ''),
                     board_code=row.get('板块代码', ''),
                     rank=idx + 1,
@@ -97,7 +218,7 @@ class DataService:
             top_n: 获取前N个
             force_refresh: 是否强制刷新
         """
-        today = datetime.now().strftime('%Y-%m-%d')
+        trade_date = DataService.get_latest_trade_date()  # 使用交易日期
         db = get_db()
         
         try:
@@ -105,7 +226,7 @@ class DataService:
             if not force_refresh:
                 db_data = db.query(ConceptStock).filter(
                     and_(
-                        ConceptStock.date == today,
+                        ConceptStock.date == trade_date,
                         ConceptStock.board_name == board_name,
                         ConceptStock.is_deleted == False
                     )
@@ -113,19 +234,20 @@ class DataService:
                 
                 # 如果数据库中有数据且数量匹配，直接返回
                 if len(db_data) == top_n:
+                    print(f"使用缓存数据（交易日: {trade_date}）")
                     return [item.to_dict() for item in db_data]
                 elif len(db_data) > 0:
                     # 数量不匹配，删除旧数据
                     db.query(ConceptStock).filter(
                         and_(
-                            ConceptStock.date == today,
+                            ConceptStock.date == trade_date,
                             ConceptStock.board_name == board_name
                         )
                     ).delete()
                     db.commit()
             
             # 从接口获取最新数据
-            print(f"从接口获取【{board_name}】成分股数据...")
+            print(f"从接口获取【{board_name}】成分股数据（交易日: {trade_date}）...")
             df = ak.stock_board_concept_cons_em(symbol=board_name)
             
             # 按涨跌幅降序排列，取前N个
@@ -135,7 +257,7 @@ class DataService:
             result = []
             for idx, row in df_sorted.iterrows():
                 stock = ConceptStock(
-                    date=today,
+                    date=trade_date,  # 使用交易日期
                     board_name=board_name,
                     stock_code=str(row.get('代码', '')),
                     stock_name=row.get('名称', ''),
@@ -172,14 +294,14 @@ class DataService:
     @staticmethod
     def get_board_statistics():
         """获取板块统计数据（涨停、跌停家数）"""
-        today = datetime.now().strftime('%Y-%m-%d')
+        trade_date = DataService.get_latest_trade_date()  # 使用交易日期
         db = get_db()
         
         try:
             # 获取今日所有板块
             boards = db.query(ConceptBoard).filter(
                 and_(
-                    ConceptBoard.date == today,
+                    ConceptBoard.date == trade_date,
                     ConceptBoard.is_deleted == False
                 )
             ).all()
@@ -189,7 +311,7 @@ class DataService:
                 # 查询该板块的所有股票
                 stocks = db.query(ConceptStock).filter(
                     and_(
-                        ConceptStock.date == today,
+                        ConceptStock.date == trade_date,
                         ConceptStock.board_name == board.board_name,
                         ConceptStock.is_deleted == False
                     )
@@ -219,14 +341,14 @@ class DataService:
         Returns:
             dict: 包含成功、失败、总数的统计信息
         """
-        today = datetime.now().strftime('%Y-%m-%d')
+        trade_date = DataService.get_latest_trade_date()  # 使用交易日期
         db = get_db()
         
         try:
             # 获取今日所有板块
             boards = db.query(ConceptBoard).filter(
                 and_(
-                    ConceptBoard.date == today,
+                    ConceptBoard.date == trade_date,
                     ConceptBoard.is_deleted == False
                 )
             ).all()
@@ -246,7 +368,7 @@ class DataService:
             failed_count = 0
             failed_boards = []
             
-            print(f"开始初始化 {total} 个概念板块的成分股...")
+            print(f"开始初始化 {total} 个概念板块的成分股（交易日: {trade_date}）...")
             
             for idx, board in enumerate(boards, 1):
                 board_name = board.board_name
@@ -256,7 +378,7 @@ class DataService:
                     # 检查是否已存在
                     existing = db.query(ConceptStock).filter(
                         and_(
-                            ConceptStock.date == today,
+                            ConceptStock.date == trade_date,
                             ConceptStock.board_name == board_name
                         )
                     ).count()
@@ -270,7 +392,7 @@ class DataService:
                     if existing > 0:
                         db.query(ConceptStock).filter(
                             and_(
-                                ConceptStock.date == today,
+                                ConceptStock.date == trade_date,
                                 ConceptStock.board_name == board_name
                             )
                         ).delete()
@@ -284,7 +406,7 @@ class DataService:
                     for rank_idx, row in enumerate(df_sorted.iterrows(), 1):
                         _, row_data = row
                         stock = ConceptStock(
-                            date=today,
+                            date=trade_date,  # 使用交易日期
                             board_name=board_name,
                             stock_code=str(row_data.get('代码', '')),
                             stock_name=row_data.get('名称', ''),

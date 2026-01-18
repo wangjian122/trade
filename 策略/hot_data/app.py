@@ -133,6 +133,27 @@ def init_all_stocks():
         }), 500
 
 
+# API: 同步交易日历
+@app.route('/api/sync-trading-calendar', methods=['POST'])
+def sync_trading_calendar():
+    try:
+        years = request.json.get('years', 3) if request.json else 3
+        
+        result = DataService.sync_trading_calendar(years=years)
+        
+        return jsonify({
+            'code': 200 if result['success'] else 500,
+            'message': result['message'],
+            'data': result
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': str(e),
+            'data': None
+        }), 500
+
+
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)
 

@@ -78,5 +78,23 @@ CREATE TABLE `concept_stocks` (
 -- ====================================
 -- 初始化完成
 -- ====================================
+
+-- ====================================
+-- 交易日历表
+-- ====================================
+DROP TABLE IF EXISTS `trading_calendar`;
+
+CREATE TABLE `trading_calendar` (
+    `id` INT(11) NOT NULL AUTO_INCREMENT COMMENT '主键ID',
+    `trade_date` VARCHAR(20) NOT NULL COMMENT '交易日期',
+    `is_trading_day` TINYINT(1) NOT NULL DEFAULT 1 COMMENT '是否交易日 0-否 1-是',
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+    `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '修改时间',
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uk_trade_date` (`trade_date`),
+    KEY `idx_trade_date` (`trade_date`),
+    KEY `idx_is_trading_day` (`is_trading_day`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='交易日历表';
+
 SELECT '数据库初始化完成！' AS message;
 
