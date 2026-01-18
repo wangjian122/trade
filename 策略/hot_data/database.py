@@ -75,10 +75,9 @@ class ConceptStock(Base):
     low = Column(Float, comment="最低")
     open = Column(Float, comment="今开")
     close_yesterday = Column(Float, comment="昨收")
-    volume_ratio = Column(Float, comment="量比")
     turnover_rate = Column(Float, comment="换手率")
     pe_ratio = Column(Float, comment="市盈率-动态")
-    total_market_cap = Column(Float, comment="总市值")
+    pb_ratio = Column(Float, comment="市净率")
     created_at = Column(DateTime, default=datetime.now, comment="创建时间")
     updated_at = Column(DateTime, default=datetime.now, onupdate=datetime.now, comment="修改时间")
     is_deleted = Column(Boolean, default=False, comment="是否删除")
@@ -101,10 +100,9 @@ class ConceptStock(Base):
             'low': self.low,
             'open': self.open,
             'close_yesterday': self.close_yesterday,
-            'volume_ratio': self.volume_ratio,
             'turnover_rate': self.turnover_rate,
             'pe_ratio': self.pe_ratio,
-            'total_market_cap': self.total_market_cap,
+            'pb_ratio': self.pb_ratio,
             'created_at': self.created_at.strftime('%Y-%m-%d %H:%M:%S') if self.created_at else None,
             'updated_at': self.updated_at.strftime('%Y-%m-%d %H:%M:%S') if self.updated_at else None,
             'is_deleted': self.is_deleted

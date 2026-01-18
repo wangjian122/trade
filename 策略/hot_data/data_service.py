@@ -300,10 +300,9 @@ class DataService:
                         low=float(row.get('最低', 0)),
                         open=float(row.get('今开', 0)),
                         close_yesterday=float(row.get('昨收', 0)),
-                        volume_ratio=float(row.get('量比', 0)),
                         turnover_rate=float(row.get('换手率', 0)),
                         pe_ratio=float(row.get('市盈率-动态', 0)) if pd.notna(row.get('市盈率-动态')) else None,
-                        total_market_cap=float(row.get('总市值', 0))
+                        pb_ratio=float(row.get('市净率', 0)) if pd.notna(row.get('市净率')) else None
                     )
                     db.add(stock)
                     result.append(stock.to_dict())
@@ -453,10 +452,9 @@ class DataService:
                             low=float(row_data.get('最低', 0)),
                             open=float(row_data.get('今开', 0)),
                             close_yesterday=float(row_data.get('昨收', 0)),
-                            volume_ratio=float(row_data.get('量比', 0)),
                             turnover_rate=float(row_data.get('换手率', 0)),
                             pe_ratio=float(row_data.get('市盈率-动态', 0)) if pd.notna(row_data.get('市盈率-动态')) else None,
-                            total_market_cap=float(row_data.get('总市值', 0))
+                            pb_ratio=float(row_data.get('市净率', 0)) if pd.notna(row_data.get('市净率')) else None
                         )
                         db.add(stock)
                     

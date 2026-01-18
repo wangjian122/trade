@@ -156,6 +156,26 @@ def sync_trading_calendar():
         }), 500
 
 
+# API: 获取最新交易日
+@app.route('/api/latest-trade-date', methods=['GET'])
+def get_latest_trade_date():
+    try:
+        trade_date = DataService.get_latest_trade_date()
+        return jsonify({
+            'code': 200,
+            'message': 'success',
+            'data': {
+                'trade_date': trade_date
+            }
+        })
+    except Exception as e:
+        return jsonify({
+            'code': 500,
+            'message': str(e),
+            'data': None
+        }), 500
+
+
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)
 
