@@ -281,6 +281,36 @@
             60%, 100% { content: '...'; }
         }
 
+        /* 行更新闪烁动画 */
+        @keyframes rowFlash {
+            0% { background-color: rgba(79, 195, 247, 0.3); }
+            100% { background-color: transparent; }
+        }
+
+        /* 行淡入动画 */
+        @keyframes rowFadeIn {
+            0% { 
+                opacity: 0; 
+                transform: translateX(-10px); 
+            }
+            100% { 
+                opacity: 1; 
+                transform: translateX(0); 
+            }
+        }
+
+        /* 行淡出动画 */
+        @keyframes rowFadeOut {
+            0% { 
+                opacity: 1; 
+                transform: translateX(0); 
+            }
+            100% { 
+                opacity: 0; 
+                transform: translateX(10px); 
+            }
+        }
+
         .badge {
             display: inline-block;
             padding: 4px 8px;
@@ -585,7 +615,7 @@
                     <button class="btn btn-primary" onclick="analyzeStock()">📊 分析</button>
                 </div>
                 <div style="margin-top: 10px; color: #b0bec5; font-size: 13px;">
-                    💡 提示: 输入股票代码进行威科夫技术分析，或在成分股列表中点击"分析全部"批量分析板块成分股
+                    💡 提示: 输入股票代码进行回测分析，或在成分股列表中点击"分析全部"批量分析板块成分股
                 </div>
             </div>
 
@@ -933,13 +963,17 @@
         function loadHotConcepts(forceRefresh = false) {
             const topN = document.getElementById('topN').value;
             const tbody = document.getElementById('hot-concepts-body');
-            tbody.innerHTML = '<tr><td colspan="9" class="loading">加载中</td></tr>';
+            
+            // 自动刷新时不显示加载提示，避免闪烁
+            if (!forceRefresh || !tbody.hasChildNodes()) {
+                tbody.innerHTML = '<tr><td colspan="9" class="loading">加载中</td></tr>';
+            }
 
             fetch(`/api/hot-concepts?top_n=${topN}&force_refresh=${forceRefresh}`)
                 .then(res => res.json())
                 .then(data => {
                     if (data.code === 200) {
-                        renderHotConcepts(data.data);
+                        renderHotConcepts(data.data, forceRefresh);
                     } else {
                         tbody.innerHTML = `<tr><td colspan="9" style="color: #ef5350; text-align: center;">加载失败: ${data.message}</td></tr>`;
                     }
@@ -949,8 +983,8 @@
                 });
         }
 
-        // 渲染热门概念
-        function renderHotConcepts(data) {
+        // 渲染热门概念（支持比对刷新）
+        function renderHotConcepts(data, isAutoRefresh = false) {
             const tbody = document.getElementById('hot-concepts-body');
             if (!data || data.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="9" style="text-align: center; color: #90a4ae;">暂无数据</td></tr>';
@@ -961,8 +995,22 @@
             const now = new Date();
             const timeStr = now.toLocaleTimeString('zh-CN', { hour12: false });
             
-            tbody.innerHTML = data.map(item => `
-                <tr>
+            if (isAutoRefresh && tbody.rows.length > 0) {
+                // 比对刷新：逐行比对更新，避免整体清屏闪烁
+                diffUpdateTable(tbody, data);
+            } else {
+                // 首次加载或手动刷新：直接重绘
+                tbody.innerHTML = data.map(item => createConceptRow(item)).join('');
+            }
+            
+            // 更新最后更新时间
+            updateLastRefreshTime(timeStr);
+        }
+        
+        // 创建概念行HTML
+        function createConceptRow(item) {
+            return `
+                <tr data-board="${item.board_name}">
                     <td><strong>${item.rank}</strong></td>
                     <td><strong>${item.board_name}</strong></td>
                     <td class="${item.change_percent >= 0 ? 'positive' : 'negative'}">
@@ -985,10 +1033,107 @@
                         </button>
                     </td>
                 </tr>
-            `).join('');
+            `;
+        }
+        
+        // 比对更新表格（核心逻辑）
+        function diffUpdateTable(tbody, newData) {
+            // 构建新数据的映射表：board_name -> item
+            const newDataMap = new Map();
+            newData.forEach(item => {
+                newDataMap.set(item.board_name, item);
+            });
             
-            // 更新最后更新时间
-            updateLastRefreshTime(timeStr);
+            // 构建旧数据的映射表：board_name -> row
+            const oldRowsMap = new Map();
+            const existingRows = Array.from(tbody.rows);
+            existingRows.forEach(row => {
+                const boardName = row.dataset.board;
+                if (boardName) {
+                    oldRowsMap.set(boardName, row);
+                }
+            });
+            
+            // 遍历新数据，逐行比对更新
+            newData.forEach((item, index) => {
+                const oldRow = oldRowsMap.get(item.board_name);
+                
+                if (oldRow) {
+                    // 如果行已存在，检查是否需要更新
+                    if (shouldUpdateRow(oldRow, item)) {
+                        // 需要更新：添加闪烁动画
+                        const newRow = createRowElement(item);
+                        newRow.style.animation = 'rowFlash 0.5s ease';
+                        tbody.replaceChild(newRow, oldRow);
+                    } else {
+                        // 不需要更新：只调整位置（如果排名变化）
+                        if (tbody.rows[index] !== oldRow) {
+                            tbody.insertBefore(oldRow, tbody.rows[index]);
+                        }
+                    }
+                } else {
+                    // 新增行：插入到正确位置，添加淡入动画
+                    const newRow = createRowElement(item);
+                    newRow.style.animation = 'rowFadeIn 0.5s ease';
+                    if (tbody.rows[index]) {
+                        tbody.insertBefore(newRow, tbody.rows[index]);
+                    } else {
+                        tbody.appendChild(newRow);
+                    }
+                }
+            });
+            
+            // 删除不再存在的行（淡出动画）
+            existingRows.forEach(row => {
+                const boardName = row.dataset.board;
+                if (boardName && !newDataMap.has(boardName)) {
+                    row.style.animation = 'rowFadeOut 0.5s ease';
+                    setTimeout(() => {
+                        if (row.parentNode) {
+                            row.parentNode.removeChild(row);
+                        }
+                    }, 500);
+                }
+            });
+        }
+        
+        // 判断行是否需要更新（比对关键字段）
+        function shouldUpdateRow(oldRow, newItem) {
+            const cells = oldRow.cells;
+            if (!cells || cells.length < 8) return true;
+            
+            // 比对关键字段
+            const oldRank = cells[0].textContent.trim();
+            const oldChangePercent = cells[2].textContent.trim();
+            const oldMarketCap = cells[3].textContent.trim();
+            const oldTurnoverRate = cells[4].textContent.trim();
+            const oldRiseCount = cells[5].textContent.trim();
+            const oldFallCount = cells[6].textContent.trim();
+            const oldLeadingStock = cells[7].textContent.split(/[\n\s]+/)[0].trim();
+            
+            const newRank = String(newItem.rank);
+            const newChangePercent = (newItem.change_percent >= 0 ? '+' : '') + newItem.change_percent.toFixed(2) + '%';
+            const newMarketCap = (newItem.total_market_cap / 100000000).toFixed(2);
+            const newTurnoverRate = newItem.turnover_rate.toFixed(2) + '%';
+            const newRiseCount = String(newItem.rise_count);
+            const newFallCount = String(newItem.fall_count);
+            const newLeadingStock = newItem.leading_stock;
+            
+            // 任意字段变化，就需要更新
+            return oldRank !== newRank ||
+                   oldChangePercent !== newChangePercent ||
+                   oldMarketCap !== newMarketCap ||
+                   oldTurnoverRate !== newTurnoverRate ||
+                   oldRiseCount !== newRiseCount ||
+                   oldFallCount !== newFallCount ||
+                   oldLeadingStock !== newLeadingStock;
+        }
+        
+        // 创建行元素（从HTML字符串）
+        function createRowElement(item) {
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = createConceptRow(item);
+            return tempDiv.firstElementChild;
         }
 
         // 更新最后刷新时间显示
