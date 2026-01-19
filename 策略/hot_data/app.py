@@ -458,6 +458,88 @@ def get_stock_trading_history():
         }), 500
 
 
+
+
+# ========== 纪要回测相关接口 ==========
+
+@app.route('/api/backtest/run', methods=['POST'])
+def run_backtest():
+    """运行纪要回测"""
+    try:
+        data = request.get_json()
+        stock_code = data.get('stock_code', '').strip()
+        stock_name = data.get('stock_name', '').strip()  # 可选参数
+        start_date = data.get('start_date', '')
+        end_date = data.get('end_date', '')
+        initial_cash = float(data.get('initial_cash', 100000))
+        
+        # 只要求股票代码和日期范围，名称可选
+        if not all([stock_code, start_date, end_date]):
+            return jsonify({
+                'code': 400,
+                'message': '参数不完整，需要股票代码、起止日期',
+                'data': None
+            })
+        
+        from backtest_service import BacktestService
+        service = BacktestService()
+        
+        result = service.run_backtest(
+            stock_code=stock_code,
+            stock_name=stock_name if stock_name else None,  # 如果为空则传None，自动获取
+            start_date=start_date,
+            end_date=end_date,
+            initial_cash=initial_cash
+        )
+        
+        if result['success']:
+            return jsonify({
+                'code': 200,
+                'message': '回测完成',
+                'data': result
+            })
+        else:
+            return jsonify({
+                'code': 500,
+                'message': result.get('message', '回测失败'),
+                'data': None
+            })
+            
+    except Exception as e:
+        logger.error(f"回测失败: {e}", exc_info=True)
+        return jsonify({
+            'code': 500,
+            'message': f'回测失败: {str(e)}',
+            'data': None
+        })
+
+
+@app.route('/api/backtest/history', methods=['GET'])
+def get_backtest_history():
+    """获取回测历史记录"""
+    try:
+        stock_code = request.args.get('stock_code', '').strip()
+        
+        from backtest_service import BacktestService
+        service = BacktestService()
+        
+        results = service.get_backtest_history(stock_code if stock_code else None)
+        
+        return jsonify({
+            'code': 200,
+            'message': '查询成功',
+            'data': results
+        })
+        
+    except Exception as e:
+        logger.error(f"获取回测历史失败: {e}", exc_info=True)
+        return jsonify({
+            'code': 500,
+            'message': f'查询失败: {str(e)}',
+            'data': []
+        })
+
+
 if __name__ == '__main__':
     app.run(host='0.0.0.0', port=5000, debug=True)
 

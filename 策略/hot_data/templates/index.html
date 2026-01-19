@@ -495,7 +495,7 @@
         <div class="controls">
             <div class="control-group">
                 <label for="topN">显示数量：</label>
-                <input type="number" id="topN" value="10" min="1" max="50">
+                <input type="number" id="topN" value="15" min="1" max="50">
             </div>
             <button class="btn btn-primary" onclick="loadHotConcepts()">🔥 获取热门概念</button>
             <button class="btn btn-success" onclick="loadHotConcepts(true)">🔄 强制刷新</button>
@@ -509,6 +509,7 @@
             <button class="tab" onclick="switchTab('all')">📋 所有概念</button>
             <button class="tab" onclick="switchTab('stats')">📊 板块统计</button>
             <button class="tab" onclick="switchTab('analysis')">🔍 回测分析</button>
+            <button class="tab" onclick="switchTab('backtest')">📈 纪要回测</button>
             <button class="tab" onclick="switchTab('department')">🎯 股海迷踪</button>
         </div>
 
@@ -644,6 +645,153 @@
                 <div style="font-size: 32px; margin-bottom: 15px;">⏳</div>
                 <div style="font-size: 16px;">正在分析中,请稍候...</div>
                 <div id="analysis-progress" style="margin-top: 10px; font-size: 14px;"></div>
+            </div>
+        </div>
+
+        <!-- 纪要回测Tab -->
+        <div id="backtest-tab" class="tab-content">
+            <div class="controls" style="margin-bottom: 20px;">
+                <h3 style="color: #4fc3f7; margin-bottom: 15px;">📈 纪要回测 - 基于潮汐定律的量化回测</h3>
+                <div style="background: rgba(79, 195, 247, 0.1); padding: 15px; border-radius: 8px; margin-bottom: 20px; border-left: 4px solid #4fc3f7;">
+                    <strong style="color: #4fc3f7;">核心策略：</strong>
+                    <ul style="margin: 10px 0 0 20px; color: #b0bec5; line-height: 1.8;">
+                        <li><strong>量能标杆</strong>：成交量突破120日均量2倍的阳线为标杆，其开盘价为关键支撑位</li>
+                        <li><strong>潮汐定律</strong>：价涨量增为多头潮汐，标杆出现后3-5天内再次放量则入场</li>
+                        <li><strong>周期共振</strong>：周线趋势向上 + 日线标杆确认 + 缩量回踩不破标杆</li>
+                        <li><strong>出场规则</strong>：破标杆止损 / 天量滞涨 / 放量下跌 / 量价背离</li>
+                    </ul>
+                </div>
+                
+                <div style="display: flex; gap: 15px; align-items: flex-end; flex-wrap: wrap;">
+                    <div class="control-group">
+                        <label for="backtestStockCode">股票代码：</label>
+                        <input type="text" id="backtestStockCode" placeholder="如: 000001" 
+                               style="width: 120px; background: #0f1729; border: 1px solid #2a3f5f; color: #e0e6ed; padding: 8px 12px; border-radius: 6px;">
+                    </div>
+                    <div class="control-group">
+                        <label for="backtestStockName">股票名称：</label>
+                        <input type="text" id="backtestStockName" placeholder="选填，留空自动获取" 
+                               style="width: 150px; background: #0f1729; border: 1px solid #2a3f5f; color: #90a4ae; padding: 8px 12px; border-radius: 6px;">
+                    </div>
+                    <div class="control-group">
+                        <label for="backtestStartDate">开始日期：</label>
+                        <input type="date" id="backtestStartDate" 
+                               style="background: #0f1729; border: 1px solid #2a3f5f; color: #e0e6ed; padding: 8px 12px; border-radius: 6px;">
+                    </div>
+                    <div class="control-group">
+                        <label for="backtestEndDate">结束日期：</label>
+                        <input type="date" id="backtestEndDate" 
+                               style="background: #0f1729; border: 1px solid #2a3f5f; color: #e0e6ed; padding: 8px 12px; border-radius: 6px;">
+                    </div>
+                    <div class="control-group">
+                        <label for="backtestCash">初始资金(元)：</label>
+                        <input type="number" id="backtestCash" value="100000" min="10000" step="10000"
+                               style="width: 120px; background: #0f1729; border: 1px solid #2a3f5f; color: #e0e6ed; padding: 8px 12px; border-radius: 6px;">
+                    </div>
+                    <button class="btn btn-success" onclick="runBacktest()">🚀 开始回测</button>
+                    <button class="btn btn-info" onclick="loadBacktestHistory()">📜 历史记录</button>
+                </div>
+                
+                <div style="margin-top: 15px; color: #90a4ae; font-size: 13px;">
+                    💡 <strong>提示</strong>：只需输入股票代码（如：000001），名称会自动获取。回测需要至少150个交易日数据，建议选择6个月以上的时间区间
+                </div>
+            </div>
+            
+            <!-- 回测结果展示 -->
+            <div id="backtest-results" style="display: none; margin-top: 20px;">
+                <h3 style="color: #4fc3f7; margin-bottom: 15px;">📊 回测报告</h3>
+                
+                <!-- 关键指标卡片 -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px;">
+                    <div class="stat-card">
+                        <div style="color: #90a4ae; font-size: 13px; margin-bottom: 5px;">总收益率</div>
+                        <div id="backtest-return" style="font-size: 28px; font-weight: bold;"></div>
+                    </div>
+                    <div class="stat-card">
+                        <div style="color: #90a4ae; font-size: 13px; margin-bottom: 5px;">夏普比率</div>
+                        <div id="backtest-sharpe" style="font-size: 28px; font-weight: bold; color: #4fc3f7;"></div>
+                    </div>
+                    <div class="stat-card">
+                        <div style="color: #90a4ae; font-size: 13px; margin-bottom: 5px;">最大回撤</div>
+                        <div id="backtest-drawdown" style="font-size: 28px; font-weight: bold; color: #ef5350;"></div>
+                    </div>
+                    <div class="stat-card">
+                        <div style="color: #90a4ae; font-size: 13px; margin-bottom: 5px;">交易胜率</div>
+                        <div id="backtest-winrate" style="font-size: 28px; font-weight: bold; color: #66bb6a;"></div>
+                    </div>
+                </div>
+                
+                <!-- 详细信息 -->
+                <div style="background: #1e2749; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                    <h4 style="color: #4fc3f7; margin-bottom: 15px;">详细指标</h4>
+                    <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;">
+                        <div>
+                            <span style="color: #90a4ae;">初始资金：</span>
+                            <span id="backtest-initial" style="color: #e0e6ed; font-weight: bold;"></span>
+                        </div>
+                        <div>
+                            <span style="color: #90a4ae;">期末资产：</span>
+                            <span id="backtest-final" style="color: #e0e6ed; font-weight: bold;"></span>
+                        </div>
+                        <div>
+                            <span style="color: #90a4ae;">总交易次数：</span>
+                            <span id="backtest-trades" style="color: #e0e6ed; font-weight: bold;"></span>
+                        </div>
+                        <div>
+                            <span style="color: #90a4ae;">盈利次数：</span>
+                            <span id="backtest-wins" style="color: #66bb6a; font-weight: bold;"></span>
+                            <span style="color: #90a4ae; margin-left: 10px;">亏损次数：</span>
+                            <span id="backtest-losses" style="color: #ef5350; font-weight: bold;"></span>
+                        </div>
+                        <div>
+                            <span style="color: #90a4ae;">最大回撤周期：</span>
+                            <span id="backtest-drawdown-period" style="color: #e0e6ed; font-weight: bold;"></span>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 交易明细 -->
+                <div id="backtest-trades-detail" style="display: none;">
+                    <h4 style="color: #4fc3f7; margin-bottom: 15px;">交易明细</h4>
+                    <div class="data-table">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>入场日期</th>
+                                    <th>出场日期</th>
+                                    <th>入场价格</th>
+                                    <th>出场价格</th>
+                                    <th>持仓天数</th>
+                                    <th>盈亏</th>
+                                    <th>收益率</th>
+                                </tr>
+                            </thead>
+                            <tbody id="backtest-trades-body"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 历史记录表格 -->
+            <div id="backtest-history-table" style="display: none; margin-top: 20px;">
+                <h3 style="color: #4fc3f7; margin-bottom: 15px;">📜 历史回测记录</h3>
+                <div class="data-table">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>股票</th>
+                                <th>回测周期</th>
+                                <th>总收益率</th>
+                                <th>夏普比率</th>
+                                <th>最大回撤</th>
+                                <th>胜率</th>
+                                <th>交易次数</th>
+                                <th>回测时间</th>
+                            </tr>
+                        </thead>
+                        <tbody id="backtest-history-body"></tbody>
+                    </table>
+                </div>
             </div>
         </div>
 
@@ -952,8 +1100,17 @@
             } else if (tab === 'analysis') {
                 document.querySelector('.tab:nth-child(4)').classList.add('active');
                 document.getElementById('analysis-tab').classList.add('active');
-            } else if (tab === 'department') {
+            } else if (tab === 'backtest') {
                 document.querySelector('.tab:nth-child(5)').classList.add('active');
+                document.getElementById('backtest-tab').classList.add('active');
+                // 设置默认日期（最近一年）
+                const endDate = new Date();
+                const startDate = new Date();
+                startDate.setFullYear(startDate.getFullYear() - 1);
+                document.getElementById('backtestEndDate').value = endDate.toISOString().split('T')[0];
+                document.getElementById('backtestStartDate').value = startDate.toISOString().split('T')[0];
+            } else if (tab === 'department') {
+                document.querySelector('.tab:nth-child(6)').classList.add('active');
                 document.getElementById('department-tab').classList.add('active');
                 loadDepartmentsList();
             }
@@ -1009,31 +1166,29 @@
         
         // 创建概念行HTML
         function createConceptRow(item) {
-            return `
-                <tr data-board="${item.board_name}">
-                    <td><strong>${item.rank}</strong></td>
-                    <td><strong>${item.board_name}</strong></td>
-                    <td class="${item.change_percent >= 0 ? 'positive' : 'negative'}">
-                        ${item.change_percent >= 0 ? '+' : ''}${item.change_percent.toFixed(2)}%
-                    </td>
-                    <td>${(item.total_market_cap / 100000000).toFixed(2)}</td>
-                    <td>${item.turnover_rate.toFixed(2)}%</td>
-                    <td><span class="badge badge-up">${item.rise_count}</span></td>
-                    <td><span class="badge badge-down">${item.fall_count}</span></td>
-                    <td>
-                        ${item.leading_stock} 
-                        <span class="${item.leading_stock_change >= 0 ? 'positive' : 'negative'}">
-                            ${item.leading_stock_change >= 0 ? '+' : ''}${item.leading_stock_change.toFixed(2)}%
-                        </span>
-                    </td>
-                    <td>
-                        <button class="btn btn-primary" style="padding: 4px 12px; font-size: 12px;" 
-                                onclick="showStocks('${item.board_name}', '${item.date}')">
-                            查看成分股
-                        </button>
-                    </td>
-                </tr>
-            `;
+            return `<tr data-board="${item.board_name}">
+                <td><strong>${item.rank}</strong></td>
+                <td><strong>${item.board_name}</strong></td>
+                <td class="${item.change_percent >= 0 ? 'positive' : 'negative'}">
+                    ${item.change_percent >= 0 ? '+' : ''}${item.change_percent.toFixed(2)}%
+                </td>
+                <td>${(item.total_market_cap / 100000000).toFixed(2)}</td>
+                <td>${item.turnover_rate.toFixed(2)}%</td>
+                <td><span class="badge badge-up">${item.rise_count}</span></td>
+                <td><span class="badge badge-down">${item.fall_count}</span></td>
+                <td>
+                    ${item.leading_stock} 
+                    <span class="${item.leading_stock_change >= 0 ? 'positive' : 'negative'}">
+                        ${item.leading_stock_change >= 0 ? '+' : ''}${item.leading_stock_change.toFixed(2)}%
+                    </span>
+                </td>
+                <td>
+                    <button class="btn btn-primary" style="padding: 4px 12px; font-size: 12px;" 
+                            onclick="showStocks('${item.board_name}', '${item.date}')">
+                        查看成分股
+                    </button>
+                </td>
+            </tr>`;
         }
         
         // 比对更新表格（核心逻辑）
@@ -1131,9 +1286,9 @@
         
         // 创建行元素（从HTML字符串）
         function createRowElement(item) {
-            const tempDiv = document.createElement('div');
+            const tempDiv = document.createElement('tbody');
             tempDiv.innerHTML = createConceptRow(item);
-            return tempDiv.firstElementChild;
+            return tempDiv.firstElementChild;  // 返回 <tr> 元素
         }
 
         // 更新最后刷新时间显示
@@ -1599,7 +1754,10 @@
                         </td>
                         <td>
                             ${item.is_hot_concept ? 
-                                `<span style="color: #ff9800;">🔥 ${item.hot_concepts || ''}</span>` : 
+                                `<span style="color: #ff9800;">🔥 ${item.hot_concepts || ''}</span>
+                                 <div style="font-size: 11px; color: #90a4ae; margin-top: 3px;">
+                                    近2周前5: ${item.hot_concept_top5_count || 0}次
+                                 </div>` : 
                                 '<span style="color: #90a4ae;">非热门</span>'}
                         </td>
                         <td>${getCheckIcon(item.week_trend_pass)}</td>
@@ -1654,7 +1812,7 @@
             const title = document.getElementById('analysis-detail-title');
             const content = document.getElementById('analysis-detail-content');
 
-            title.textContent = `${item.stock_name}(${item.stock_code}) - 威科夫分析详情`;
+            title.textContent = `${item.stock_name}(${item.stock_code}) - 回测分析详情`;
 
             // 解析详细数据
             let detailData = null;
@@ -1671,6 +1829,38 @@
                         <strong style="color: ${getStatusColor(item.pass_status)};">${getStatusIcon(item.pass_status)} ${getStatusText(item.pass_status)}</strong>
                     </div>
                 </div>
+                
+                ${item.is_hot_concept ? `
+                <div style="background: #1a2332; padding: 20px; border-radius: 8px; margin-bottom: 15px;">
+                    <h3 style="color: #4fc3f7; margin-bottom: 15px;">🔥 热门概念分析</h3>
+                    <div style="margin-left: 15px;">
+                        <p><strong>所属板块:</strong> <span style="color: #ff9800;">${item.hot_concepts || ''}</span></p>
+                        <p><strong>热门判断:</strong> 
+                            <span style="color: #66bb6a; font-weight: bold;">
+                                ${item.hot_concept_reason || '🔥 热门板块'}
+                            </span>
+                        </p>
+                        <p><strong>当天排名:</strong> 
+                            ${item.hot_concept_ranks && item.hot_concept_ranks.length > 0 ? 
+                                `<span style="color: #e0e6ed;">第 ${item.hot_concept_ranks.join(', ')} 名</span>` : 
+                                '<span style="color: #90a4ae;">未上榜</span>'}
+                        </p>
+                        <p><strong>近两周前5次数:</strong> 
+                            <span style="color: ${(item.hot_concept_top5_count || 0) >= 3 ? '#66bb6a' : '#ef5350'}; font-weight: bold;">
+                                ${item.hot_concept_top5_count || 0} 次
+                            </span>
+                            <span style="color: #90a4ae;">(阈值: 3次)</span>
+                        </p>
+                    </div>
+                </div>
+                ` : `
+                <div style="background: #1a2332; padding: 20px; border-radius: 8px; margin-bottom: 15px;">
+                    <h3 style="color: #4fc3f7; margin-bottom: 15px;">📋 板块分析</h3>
+                    <div style="margin-left: 15px;">
+                        <p style="color: #90a4ae;">该股票不属于热门板块</p>
+                    </div>
+                </div>
+                `}
 
                 <div style="background: #1a2332; padding: 20px; border-radius: 8px; margin-bottom: 15px;">
                     <h3 style="color: #4fc3f7; margin-bottom: 15px;">📝 分析总结</h3>
@@ -2090,6 +2280,272 @@
         // 关闭别名管理模态框
         function closeAliasManagementModal() {
             document.getElementById('alias-management-modal').style.display = 'none';
+        }
+
+        // ========== 纪要回测相关函数 ==========
+        
+        // 运行回测
+        function runBacktest() {
+            const stockCode = document.getElementById('backtestStockCode').value.trim();
+            const stockName = document.getElementById('backtestStockName').value.trim();
+            const startDate = document.getElementById('backtestStartDate').value;
+            const endDate = document.getElementById('backtestEndDate').value;
+            const initialCash = parseFloat(document.getElementById('backtestCash').value);
+            
+            // 只检查股票代码（名称可选）
+            if (!stockCode) {
+                alert('请输入股票代码！');
+                return;
+            }
+            
+            if (!startDate || !endDate) {
+                alert('请选择回测日期范围！');
+                return;
+            }
+            
+            // 检查日期合理性
+            const start = new Date(startDate);
+            const end = new Date(endDate);
+            const daysDiff = (end - start) / (1000 * 60 * 60 * 24);
+            
+            if (daysDiff < 0) {
+                alert('结束日期不能早于开始日期！');
+                return;
+            }
+            
+            if (daysDiff < 180) {
+                if (!confirm('回测周期少于6个月，可能数据不足（需要120日均量），是否继续？')) {
+                    return;
+                }
+            }
+            
+            // 显示加载中
+            const resultsDiv = document.getElementById('backtest-results');
+            resultsDiv.style.display = 'block';
+            resultsDiv.innerHTML = '<div style="text-align: center; padding: 40px; color: #90a4ae;"><div style="font-size: 16px;">🔄 正在回测中，请稍候...</div><div style="margin-top: 10px; font-size: 13px;">这可能需要几分钟时间，取决于数据量...</div></div>';
+            
+            // 隐藏历史记录
+            document.getElementById('backtest-history-table').style.display = 'none';
+            
+            // 调用API
+            fetch('/api/backtest/run', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({
+                    stock_code: stockCode,
+                    stock_name: stockName,
+                    start_date: startDate,
+                    end_date: endDate,
+                    initial_cash: initialCash
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.code === 200) {
+                    displayBacktestResult(data.data);
+                } else {
+                    resultsDiv.innerHTML = `<div style="text-align: center; padding: 40px; color: #ef5350;">❌ 回测失败: ${data.message}</div>`;
+                }
+            })
+            .catch(err => {
+                resultsDiv.innerHTML = `<div style="text-align: center; padding: 40px; color: #ef5350;">❌ 网络错误: ${err}</div>`;
+            });
+        }
+        
+        // 显示回测结果
+        function displayBacktestResult(result) {
+            const resultsDiv = document.getElementById('backtest-results');
+            
+            // 先重新渲染完整的HTML结构
+            const returnClass = result.total_return >= 0 ? 'positive' : 'negative';
+            
+            resultsDiv.innerHTML = `
+                <h3 style="color: #4fc3f7; margin-bottom: 15px;">📊 回测报告 - ${result.stock_name}(${result.stock_code})</h3>
+                
+                <!-- 关键指标卡片 -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 20px;">
+                    <div class="stat-card">
+                        <div style="color: #90a4ae; font-size: 13px; margin-bottom: 5px;">总收益率</div>
+                        <div style="font-size: 28px; font-weight: bold;" class="${returnClass}">
+                            ${result.total_return >= 0 ? '+' : ''}${result.total_return.toFixed(2)}%
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div style="color: #90a4ae; font-size: 13px; margin-bottom: 5px;">夏普比率</div>
+                        <div style="font-size: 28px; font-weight: bold; color: #4fc3f7;">
+                            ${result.sharpe_ratio ? result.sharpe_ratio.toFixed(2) : 'N/A'}
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div style="color: #90a4ae; font-size: 13px; margin-bottom: 5px;">最大回撤</div>
+                        <div style="font-size: 28px; font-weight: bold; color: #ef5350;">
+                            -${Math.abs(result.max_drawdown).toFixed(2)}%
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div style="color: #90a4ae; font-size: 13px; margin-bottom: 5px;">交易胜率</div>
+                        <div style="font-size: 28px; font-weight: bold; color: #66bb6a;">
+                            ${result.win_rate.toFixed(1)}%
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 详细信息 -->
+                <div style="background: #1e2749; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+                    <h4 style="color: #4fc3f7; margin-bottom: 15px;">详细指标</h4>
+                    <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px;">
+                        <div>
+                            <span style="color: #90a4ae;">回测周期：</span>
+                            <span style="color: #e0e6ed; font-weight: bold;">${result.start_date} ~ ${result.end_date}</span>
+                        </div>
+                        ${result.hot_trend && result.hot_trend.board_name ? `
+                        <div>
+                            <span style="color: #90a4ae;">所属板块：</span>
+                            <span style="color: #4fc3f7; font-weight: bold;">${result.hot_trend.board_name}</span>
+                        </div>
+                        <div>
+                            <span style="color: #90a4ae;">热门判断：</span>
+                            <span style="color: ${result.hot_trend.is_hot_trend ? '#66bb6a' : '#ef5350'}; font-weight: bold;">
+                                ${result.hot_trend.hot_reason}
+                            </span>
+                        </div>
+                        <div>
+                            <span style="color: #90a4ae;">当天排名：</span>
+                            <span style="color: #e0e6ed; font-weight: bold;">
+                                ${result.hot_trend.current_rank ? `第 ${result.hot_trend.current_rank} 名` : '未上榜'}
+                            </span>
+                        </div>
+                        <div>
+                            <span style="color: #90a4ae;">近两周前5次数：</span>
+                            <span style="color: ${result.hot_trend.top5_count >= 3 ? '#66bb6a' : '#ef5350'}; font-weight: bold;">
+                                ${result.hot_trend.top5_count} 次
+                            </span>
+                            <span style="color: #90a4ae;">(阈值: 3次)</span>
+                        </div>
+                        ` : ''}
+                        <div>
+                            <span style="color: #90a4ae;">初始资金：</span>
+                            <span style="color: #e0e6ed; font-weight: bold;">¥${result.initial_cash.toLocaleString()}</span>
+                        </div>
+                        <div>
+                            <span style="color: #90a4ae;">期末资产：</span>
+                            <span style="color: #e0e6ed; font-weight: bold;">¥${result.final_value.toLocaleString()}</span>
+                        </div>
+                        <div>
+                            <span style="color: #90a4ae;">总交易次数：</span>
+                            <span style="color: #e0e6ed; font-weight: bold;">${result.total_trades}</span>
+                        </div>
+                        <div>
+                            <span style="color: #90a4ae;">盈利次数：</span>
+                            <span style="color: #66bb6a; font-weight: bold;">${result.win_trades}</span>
+                            <span style="color: #90a4ae; margin-left: 10px;">亏损次数：</span>
+                            <span style="color: #ef5350; font-weight: bold;">${result.lose_trades}</span>
+                        </div>
+                        <div>
+                            <span style="color: #90a4ae;">最大回撤周期：</span>
+                            <span style="color: #e0e6ed; font-weight: bold;">${result.max_drawdown_period} 天</span>
+                        </div>
+                    </div>
+                </div>
+                
+                ${result.trades_log && result.trades_log.length > 0 ? `
+                <!-- 交易明细 -->
+                <div>
+                    <h4 style="color: #4fc3f7; margin-bottom: 15px;">交易明细 (${result.trades_log.length}笔)</h4>
+                    <div class="data-table">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>入场日期</th>
+                                    <th>出场日期</th>
+                                    <th>入场价格</th>
+                                    <th>出场价格</th>
+                                    <th>持仓天数</th>
+                                    <th>盈亏</th>
+                                    <th>收益率</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${result.trades_log.map(trade => {
+                                    const profitClass = trade.profit >= 0 ? 'positive' : 'negative';
+                                    // 安全处理收益率
+                                    const profitPct = trade.profit_pct !== undefined && trade.profit_pct !== null ? trade.profit_pct : 0;
+                                    return `
+                                        <tr>
+                                            <td>${formatDate(trade.entry_date)}</td>
+                                            <td>${formatDate(trade.exit_date)}</td>
+                                            <td>¥${trade.entry_price.toFixed(2)}</td>
+                                            <td>¥${trade.exit_price.toFixed(2)}</td>
+                                            <td>${trade.bars} 天</td>
+                                            <td class="${profitClass}">¥${trade.profit.toFixed(2)}</td>
+                                            <td class="${profitClass}">${profitPct >= 0 ? '+' : ''}${profitPct.toFixed(2)}%</td>
+                                        </tr>
+                                    `;
+                                }).join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+                ` : `
+                <div style="text-align: center; padding: 40px; background: #1e2749; border-radius: 8px;">
+                    <div style="font-size: 48px; margin-bottom: 10px;">📊</div>
+                    <div style="color: #90a4ae; font-size: 16px;">本次回测期间未产生交易</div>
+                    <div style="color: #90a4ae; font-size: 13px; margin-top: 5px;">可能原因：未满足入场条件、周线趋势不符、数据周期较短</div>
+                </div>
+                `}
+            `;
+            
+            // 显示结果区域
+            resultsDiv.style.display = 'block';
+            
+            // 隐藏历史记录
+            document.getElementById('backtest-history-table').style.display = 'none';
+        }
+        
+        // 加载回测历史记录
+        function loadBacktestHistory() {
+            const historyDiv = document.getElementById('backtest-history-table');
+            const resultsDiv = document.getElementById('backtest-results');
+            
+            resultsDiv.style.display = 'none';
+            historyDiv.style.display = 'block';
+            
+            const tbody = document.getElementById('backtest-history-body');
+            tbody.innerHTML = '<tr><td colspan="8" class="loading">加载中</td></tr>';
+            
+            fetch('/api/backtest/history')
+                .then(res => res.json())
+                .then(data => {
+                    if (data.code === 200 && data.data.length > 0) {
+                        tbody.innerHTML = data.data.map(record => {
+                            const returnClass = record.total_return >= 0 ? 'positive' : 'negative';
+                            return `
+                                <tr>
+                                    <td><strong>${record.stock_name}</strong><br><small style="color: #90a4ae;">${record.stock_code}</small></td>
+                                    <td>${record.start_date} ~ ${record.end_date}</td>
+                                    <td class="${returnClass}">${record.total_return >= 0 ? '+' : ''}${record.total_return.toFixed(2)}%</td>
+                                    <td>${record.sharpe_ratio ? record.sharpe_ratio.toFixed(2) : 'N/A'}</td>
+                                    <td class="negative">-${Math.abs(record.max_drawdown).toFixed(2)}%</td>
+                                    <td>${record.win_rate.toFixed(1)}%</td>
+                                    <td>${record.total_trades}</td>
+                                    <td>${record.created_at}</td>
+                                </tr>
+                            `;
+                        }).join('');
+                    } else {
+                        tbody.innerHTML = '<tr><td colspan="8" style="text-align: center; color: #90a4ae;">暂无历史记录</td></tr>';
+                    }
+                })
+                .catch(err => {
+                    tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: #ef5350;">加载失败: ${err}</td></tr>`;
+                });
+        }
+        
+        // 格式化日期
+        function formatDate(dateStr) {
+            if (!dateStr) return '';
+            const date = new Date(dateStr);
+            return date.toISOString().split('T')[0];
         }
     </script>
 </body>

@@ -141,6 +141,9 @@ class StockAnalysisResult(Base):
     # 热门概念判断
     is_hot_concept = Column(Boolean, default=False, comment="是否热门概念股")
     hot_concepts = Column(Text, comment="所属热门概念(逗号分隔)")
+    hot_concept_top5_count = Column(Integer, default=0, comment="近两周前5次数")
+    hot_concept_ranks = Column(String(100), comment="当天排名(逗号分隔)")
+    hot_concept_reason = Column(String(200), comment="热门原因")
     
     # 板块信息
     board_name = Column(String(100), comment="所属板块")
@@ -197,6 +200,9 @@ class StockAnalysisResult(Base):
             'analysis_date': self.analysis_date,
             'is_hot_concept': self.is_hot_concept,
             'hot_concepts': self.hot_concepts,
+            'hot_concept_top5_count': self.hot_concept_top5_count,
+            'hot_concept_ranks': self.hot_concept_ranks.split(',') if self.hot_concept_ranks else [],
+            'hot_concept_reason': self.hot_concept_reason,
             'board_name': self.board_name,
             'board_rank': self.board_rank,
             'week_trend_pass': self.week_trend_pass,
@@ -313,6 +319,55 @@ class DepartmentTradingRecord(Base):
             'change_30d': self.change_30d,
             'created_at': self.created_at.strftime('%Y-%m-%d %H:%M:%S') if self.created_at else None,
             'updated_at': self.updated_at.strftime('%Y-%m-%d %H:%M:%S') if self.updated_at else None
+        }
+
+
+# 股票回测结果表（纪要回测）
+class StockBacktestResult(Base):
+    __tablename__ = "stock_backtest_results"
+    
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    stock_code = Column(String(20), nullable=False, index=True, comment="股票代码")
+    stock_name = Column(String(100), nullable=False, comment="股票名称")
+    start_date = Column(String(20), nullable=False, comment="回测开始日期")
+    end_date = Column(String(20), nullable=False, comment="回测结束日期")
+    
+    # 收益指标
+    initial_cash = Column(Float, comment="初始资金")
+    final_value = Column(Float, comment="期末资产")
+    total_return = Column(Float, comment="总收益率(%)")
+    
+    # 风险指标
+    sharpe_ratio = Column(Float, comment="夏普比率")
+    max_drawdown = Column(Float, comment="最大回撤(%)")
+    max_drawdown_period = Column(Integer, comment="最大回撤持续天数")
+    
+    # 交易统计
+    total_trades = Column(Integer, comment="总交易次数")
+    win_trades = Column(Integer, comment="盈利次数")
+    lose_trades = Column(Integer, comment="亏损次数")
+    win_rate = Column(Float, comment="胜率(%)")
+    
+    created_at = Column(DateTime, default=datetime.now, comment="创建时间")
+    
+    def to_dict(self):
+        return {
+            'id': self.id,
+            'stock_code': self.stock_code,
+            'stock_name': self.stock_name,
+            'start_date': self.start_date,
+            'end_date': self.end_date,
+            'initial_cash': self.initial_cash,
+            'final_value': self.final_value,
+            'total_return': self.total_return,
+            'sharpe_ratio': self.sharpe_ratio,
+            'max_drawdown': self.max_drawdown,
+            'max_drawdown_period': self.max_drawdown_period,
+            'total_trades': self.total_trades,
+            'win_trades': self.win_trades,
+            'lose_trades': self.lose_trades,
+            'win_rate': self.win_rate,
+            'created_at': self.created_at.strftime('%Y-%m-%d %H:%M:%S') if self.created_at else None
         }
 
 

@@ -43,55 +43,121 @@ class WyckoffAnalysisService:
     @staticmethod
     def check_hot_concept(stock_code, trade_date):
         """
-        检查股票是否属于热门概念
+        检查股票是否属于热门概念（双重判断）
+        
+        判断逻辑（满足任意一个即为热门）：
+        1. 当天判断：该板块今天是否在前10名（捕捉爆发性热点）
+        2. 趋势判断：该板块近两周是否经常进入前5（>=3次）（捕捉持续热点）
+        
         Args:
             stock_code: 股票代码
             trade_date: 交易日期
         Returns:
-            dict: {is_hot: bool, concepts: [板块名称], ranks: [排名]}
+            dict: {
+                is_hot: bool,           # 是否热门（满足任意条件）
+                concepts: [板块名称],    # 所属板块列表
+                ranks: [排名],          # 当天排名（如果在前10）
+                top5_count: int,        # 近两周前5次数
+                hot_reason: str         # 热门原因（今天/趋势/双重）
+            }
         """
         db = get_db()
         try:
-            # 查询该日期的热门概念板块
-            hot_boards = db.query(ConceptBoard).filter(
+            from datetime import datetime, timedelta
+            
+            # 1. 获取股票所属板块
+            # 方式1: 从数据库查询
+            stock_info = db.query(ConceptStock).filter(
+                ConceptStock.stock_code == stock_code
+            ).first()
+            
+            board_name = None
+            if stock_info:
+                board_name = stock_info.board_name
+            
+            # 方式2: 如果数据库没有，从AkShare获取
+            if not board_name:
+                board_name = WyckoffAnalysisService.get_stock_board(stock_code)
+            
+            if not board_name:
+                return {
+                    'is_hot': False,
+                    'concepts': [],
+                    'ranks': [],
+                    'top5_count': 0,
+                    'hot_reason': '未找到所属板块'
+                }
+            
+            # 2. 判断条件A：当天是否在前10名（爆发性热点）
+            board_today = db.query(ConceptBoard).filter(
                 and_(
+                    ConceptBoard.board_name == board_name,
                     ConceptBoard.date == trade_date,
                     ConceptBoard.is_deleted == False
                 )
-            ).all()
+            ).first()
             
-            hot_board_names = [board.board_name for board in hot_boards]
+            current_rank = None
+            is_hot_today = False
+            if board_today:
+                current_rank = board_today.rank
+                if current_rank <= 10:
+                    is_hot_today = True
             
-            if not hot_board_names:
-                return {'is_hot': False, 'concepts': [], 'ranks': []}
+            # 3. 判断条件B：近两周是否经常前5（持续热点）
+            # 计算近两周日期范围
+            if isinstance(trade_date, str):
+                end_date = datetime.strptime(trade_date, '%Y-%m-%d')
+            else:
+                end_date = trade_date
             
-            # 查询股票是否在热门板块的成分股中
-            matching_stocks = db.query(ConceptStock).filter(
+            start_date = end_date - timedelta(days=14)
+            start_date_str = start_date.strftime('%Y-%m-%d')
+            end_date_str = end_date.strftime('%Y-%m-%d')
+            
+            # 查询该板块近两周的排名数据（只统计前5名）
+            top5_count = db.query(ConceptBoard).filter(
                 and_(
-                    ConceptStock.date == trade_date,
-                    ConceptStock.stock_code == stock_code,
-                    ConceptStock.board_name.in_(hot_board_names),
-                    ConceptStock.is_deleted == False
+                    ConceptBoard.board_name == board_name,
+                    ConceptBoard.date >= start_date_str,
+                    ConceptBoard.date <= end_date_str,
+                    ConceptBoard.rank <= 5,
+                    ConceptBoard.is_deleted == False
                 )
-            ).all()
+            ).count()
             
-            if matching_stocks:
-                concepts = [stock.board_name for stock in matching_stocks]
-                # 获取板块排名
-                ranks = []
-                for concept in concepts:
-                    board = next((b for b in hot_boards if b.board_name == concept), None)
-                    if board:
-                        ranks.append(board.rank)
-                
-                return {
-                    'is_hot': True,
-                    'concepts': concepts,
-                    'ranks': ranks
-                }
+            is_hot_trend = top5_count >= 3
             
-            return {'is_hot': False, 'concepts': [], 'ranks': []}
+            # 4. 综合判断（满足任意一个即为热门）
+            is_hot = is_hot_today or is_hot_trend
             
+            # 5. 确定热门原因
+            if is_hot_today and is_hot_trend:
+                hot_reason = '🔥🔥 今天热门 + 持续热门'
+            elif is_hot_today:
+                hot_reason = '🔥 今天排名前10（爆发性热点）'
+            elif is_hot_trend:
+                hot_reason = '📈 近两周经常前5（持续热点）'
+            else:
+                hot_reason = '普通板块'
+            
+            return {
+                'is_hot': is_hot,
+                'concepts': [board_name] if board_name else [],
+                'ranks': [current_rank] if current_rank else [],
+                'top5_count': top5_count,
+                'hot_reason': hot_reason
+            }
+            
+        except Exception as e:
+            print(f"检查热门概念失败: {e}")
+            return {
+                'is_hot': False,
+                'concepts': [],
+                'ranks': [],
+                'top5_count': 0,
+                'hot_reason': f'检查失败: {str(e)}'
+            }
         finally:
             db.close()
     
@@ -666,6 +732,9 @@ class WyckoffAnalysisService:
                 existing.stock_name = stock_info['stock_name']
                 existing.is_hot_concept = hot_concept_info['is_hot']
                 existing.hot_concepts = ",".join(hot_concept_info['concepts'])
+                existing.hot_concept_top5_count = hot_concept_info.get('top5_count', 0)
+                existing.hot_concept_ranks = ",".join([str(r) for r in hot_concept_info['ranks']])
+                existing.hot_concept_reason = hot_concept_info.get('hot_reason', '')
                 existing.board_name = board_name
                 existing.board_rank = hot_concept_info['ranks'][0] if hot_concept_info['ranks'] else None
                 existing.week_trend_pass = week_result['pass']
@@ -705,6 +774,9 @@ class WyckoffAnalysisService:
                     analysis_date=trade_date,
                     is_hot_concept=hot_concept_info['is_hot'],
                     hot_concepts=",".join(hot_concept_info['concepts']),
+                    hot_concept_top5_count=hot_concept_info.get('top5_count', 0),
+                    hot_concept_ranks=",".join([str(r) for r in hot_concept_info['ranks']]),
+                    hot_concept_reason=hot_concept_info.get('hot_reason', ''),
                     board_name=board_name,
                     board_rank=hot_concept_info['ranks'][0] if hot_concept_info['ranks'] else None,
                     week_trend_pass=week_result['pass'],
