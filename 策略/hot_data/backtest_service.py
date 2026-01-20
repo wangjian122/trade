@@ -45,6 +45,10 @@ class TideLawStrategy(bt.Strategy):
         self.datalow = self.datas[0].low
         self.datavolume = self.datas[0].volume
         
+        # 🔧 关键修复：保存每个 trade 的入场信息
+        # key: trade 对象的 id, value: {size, value, price, date}
+        self.trade_entry_info = {}
+        
         # 技术指标
         # 日线：量能标杆相关
         self.volume_ma = bt.indicators.SimpleMovingAverage(
@@ -103,42 +107,107 @@ class TideLawStrategy(bt.Strategy):
         self.order = None
         
     def notify_trade(self, trade):
-        """交易完成通知"""
-        if not trade.isclosed:
-            return
-            
-        # 记录盈亏
-        profit = trade.pnl  # 净盈亏（已扣除手续费）
-        profit_net = trade.pnlcomm  # 包含手续费的盈亏
+        """交易完成通知
         
-        # 计算收益率（基于入场价格和持仓数量）
-        if trade.price != 0 and trade.size != 0:
-            # trade.price 是入场价格
-            # trade.value 是入场总价值
-            profit_pct = (profit / abs(trade.value)) * 100
+        注意：此方法会被调用两次
+        1. 买入时（trade.isclosed = False）：保存入场信息
+        2. 卖出时（trade.isclosed = True）：计算收益并记录
+        """
+        
+        # 🔧 关键修复：使用稳定的业务标识而不是对象ID
+        # 因为 Backtrader 在买入和卖出时传入的是不同的对象实例
+        # 我们使用 (入场日期 + 入场价格) 的组合作为唯一标识
+        # 这个组合在同一笔交易中是不变的
+        trade_key = (trade.dtopen, round(trade.price, 2))
+        
+        # 阶段1：买入时（交易开仓）
+        if not trade.isclosed:
+            # 保存入场信息（此时数据都是完整的）
+            self.trade_entry_info[trade_key] = {
+                'size': trade.size,           # 持仓数量
+                'value': trade.value,         # 入场成本
+                'price': trade.price,         # 入场价格
+                'dtopen': trade.dtopen,       # 入场日期
+            }
+            self.log(f'✅ 买入阶段 - 保存入场信息:')
+            self.log(f'   trade_key: {trade_key}')
+            self.log(f'   入场日期: {bt.num2date(trade.dtopen).strftime("%Y-%m-%d")}')
+            self.log(f'   入场价格: ¥{trade.price:.2f}')
+            self.log(f'   持仓数量: {trade.size:.2f}')
+            self.log(f'   入场成本: ¥{trade.value:.2f}')
+            self.log(f'   手续费: ¥{abs(trade.pnlcomm):.2f}')
+            return  # 买入阶段结束，等待卖出
+            
+        # 阶段2：卖出时（交易平仓）
+        self.log(f'💰 卖出阶段 - 计算收益:')
+        self.log(f'   trade_key: {trade_key}')
+        self.log(f'   出场日期: {bt.num2date(trade.dtclose).strftime("%Y-%m-%d")}')
+        
+        # 从保存的字典中取出入场信息
+        if trade_key not in self.trade_entry_info:
+            self.log(f'❌ 错误：未找到 trade_key={trade_key} 的入场信息！')
+            self.log(f'   当前保存的 trade_keys: {list(self.trade_entry_info.keys())}')
+            # 尝试使用当前可能不准确的数据
+            entry_info = {
+                'size': 0,
+                'value': 0,
+                'price': trade.price,
+                'dtopen': trade.dtopen
+            }
+        else:
+            entry_info = self.trade_entry_info[trade_key]
+            self.log(f'✅ 成功获取入场信息')
+        
+        # 提取入场数据
+        entry_price = entry_info['price']
+        position_size = abs(entry_info['size'])
+        cost = abs(entry_info['value'])
+        
+        # 计算盈亏（含手续费）
+        profit = trade.pnlcomm
+        
+        # 计算收益率
+        if cost != 0:
+            profit_pct = (profit / cost) * 100
         else:
             profit_pct = 0.0
+            self.log(f'⚠️ 警告：入场成本为0，无法计算收益率')
         
         # 计算出场价格
-        # profit = (exit_price - entry_price) * size - commission
-        # 简化：exit_price ≈ entry_price + (profit / size)
-        if trade.size != 0:
-            exit_price = trade.price + (profit / trade.size)
+        if position_size != 0:
+            exit_price = entry_price + (profit / position_size)
         else:
-            exit_price = trade.price
+            exit_price = entry_price
+            self.log(f'⚠️ 警告：持仓数量为0，无法准确计算出场价格')
         
-        self.log(f'交易盈亏: {profit:.2f}, 收益率: {profit_pct:.2f}%')
+        # 打印交易统计
+        self.log(f'📊 交易完成统计:')
+        self.log(f'   入场日期: {bt.num2date(entry_info["dtopen"]).strftime("%Y-%m-%d")}')
+        self.log(f'   出场日期: {bt.num2date(trade.dtclose).strftime("%Y-%m-%d")}')
+        self.log(f'   入场价格: ¥{entry_price:.2f}')
+        self.log(f'   出场价格: ¥{exit_price:.2f}')
+        self.log(f'   持仓数量: {position_size:.2f}')
+        self.log(f'   入场成本: ¥{cost:.2f}')
+        self.log(f'   盈亏金额: ¥{profit:.2f}')
+        self.log(f'   收益率: {profit_pct:.2f}%')
+        self.log(f'   持仓天数: {trade.barlen}天')
+        
+        # 清理已完成的交易信息（节省内存）
+        if trade_key in self.trade_entry_info:
+            del self.trade_entry_info[trade_key]
+            self.log(f'🗑️ 已清理 trade_key={trade_key} 的入场信息')
         
         # 记录到交易日志
         self.trades_log.append({
-            'entry_date': bt.num2date(trade.dtopen),
+            'entry_date': bt.num2date(entry_info['dtopen']),
             'exit_date': bt.num2date(trade.dtclose),
-            'entry_price': trade.price,
+            'entry_price': entry_price,  # 使用保存的入场价格
             'exit_price': exit_price,
             'profit': profit,
             'profit_pct': profit_pct,
             'bars': trade.barlen
         })
+        self.log('=' * 60)
         
     def next(self):
         """策略核心逻辑 - 每个交易日执行一次"""
