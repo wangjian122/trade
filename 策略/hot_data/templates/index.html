@@ -1214,18 +1214,33 @@
                 const oldRow = oldRowsMap.get(item.board_name);
                 
                 if (oldRow) {
-                    // 如果行已存在，检查是否需要更新
-                    if (shouldUpdateRow(oldRow, item)) {
-                        // 需要更新：添加闪烁动画
+                    // 如果行已存在，检查是否需要更新（包括位置）
+                    const needsContentUpdate = shouldUpdateRow(oldRow, item);
+                    const needsPositionUpdate = tbody.rows[index] !== oldRow;
+                    
+                    if (needsContentUpdate) {
+                        // 内容变化：完整替换行，添加闪烁动画
                         const newRow = createRowElement(item);
                         newRow.style.animation = 'rowFlash 0.5s ease';
-                        tbody.replaceChild(newRow, oldRow);
-                    } else {
-                        // 不需要更新：只调整位置（如果排名变化）
-                        if (tbody.rows[index] !== oldRow) {
-                            tbody.insertBefore(oldRow, tbody.rows[index]);
+                        
+                        // 如果位置也需要调整，插入到正确位置
+                        if (needsPositionUpdate && tbody.rows[index]) {
+                            tbody.insertBefore(newRow, tbody.rows[index]);
+                            // 延迟删除旧行，避免动画冲突
+                            setTimeout(() => {
+                                if (oldRow.parentNode) {
+                                    oldRow.parentNode.removeChild(oldRow);
+                                }
+                            }, 50);
+                        } else {
+                            // 位置不变，直接替换
+                            tbody.replaceChild(newRow, oldRow);
                         }
+                    } else if (needsPositionUpdate) {
+                        // 只有位置变化（排名变化但其他数据不变）：直接移动
+                        tbody.insertBefore(oldRow, tbody.rows[index]);
                     }
+                    // else: 内容和位置都不变，什么都不做
                 } else {
                     // 新增行：插入到正确位置，添加淡入动画
                     const newRow = createRowElement(item);
